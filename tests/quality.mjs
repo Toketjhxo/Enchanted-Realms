@@ -1,0 +1,36 @@
+import {chromium} from 'playwright-core';
+import {spawn} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {fresh,seq,key,restore,waterStart} from '../src/data.ts';
+const proc=spawn(process.execPath,['serve.mjs'],{env:{...process.env,PORT:'5196'}});
+const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-proxy-server']});
+try {
+ const p=await b.newPage();
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')errors.push(m.text())});
+ const click=name=>p.getByRole('button',{name}).first().click();
+ await p.goto('http://127.0.0.1:5196');
+ await click(/New game/);await click(/^Male$/);
+ await p.waitForTimeout(900);
+ await p.screenshot({path:'tests/atelier/male.jpg',quality:92});
+ await click(/Start mission/);await click(/See you/);
+ await p.keyboard.press('p');
+ await click(/^Settings$/);
+ await p.getByLabel('High resolution').uncheck();
+ await p.getByLabel('Ambient motion').uncheck();
+ await click('Done');await click(/Resume/);
+ const data=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ assert.equal(data.settings.motion,false);assert.equal(data.settings.quality,false);
+ const s={...fresh(),introductions:Array(5).fill(true),settings:data.settings,loaded:seq(20),installed:seq(25),round:{won:true},charged:seq(20).map(i=>10+i),fitted:seq(10),water:true,...waterStart};
+ await p.evaluate(([key,s])=>window.addEventListener('pagehide',()=>localStorage.setItem(key,JSON.stringify(s))),[key,restore(JSON.stringify(s))]);
+ await p.reload();await click(/^Resume$/);
+ await p.waitForTimeout(750);
+ await p.screenshot({path:'tests/atelier/low.jpg',quality:91});
+ await p.keyboard.press('p');await click(/^Settings$/);
+ await p.getByLabel('High resolution').check();await p.getByLabel('Ambient motion').check();
+ await click(/Done/);await click(/Resume/);
+ await p.waitForTimeout(1000);
+ assert.deepEqual(errors,[]);
+ console.log('Quality and motion persist, WaterExpress resumes and switches back to high quality');
+}finally{await b.close();proc.kill()}

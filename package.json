@@ -1,0 +1,36 @@
+{
+  "name": "enchanted-realms",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node tests/spans.mjs && node tests/gallery.mjs && node tests/rules.mjs && node tests/water.mjs && node tests/flowers.mjs && node tests/story.mjs",
+    "test:islands": "node tests/overview.mjs && node tests/skies.mjs",
+    "test:story": "node tests/story.mjs && node tests/journey.mjs --story",
+    "test:flowers": "node tests/flowers.mjs && node tests/journey.mjs --flowers",
+    "test:water": "node tests/water.mjs && node tests/journey.mjs --water",
+    "test:journey": "node tests/journey.mjs",
+    "test:rules": "node tests/rules.mjs",
+    "test:quality": "node tests/quality.mjs",
+    "test:atelier": "node tests/atelier.mjs",
+    "test:desktop": "node tests/desktop.mjs",
+    "test:partial": "node tests/partial.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.180.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^5.8.0",
+    "vite": "^7.0.0"
+  }
+}
