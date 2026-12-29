@@ -24,8 +24,8 @@ const weave=grain();
 export const breeze={value:0};
 
 export async function loadAtelier(){
-  for(const url of ['/atelier.glb?v=112','/storybook.glb?v=2']){
-  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  for(const file of ['atelier.glb?v=112','storybook.glb?v=2']){
+  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(import.meta.env.BASE_URL+file);
   gltf.scene.traverse(object=>{
     const node=object as T.Mesh<T.BufferGeometry,T.Material>;
     if(node.isMesh){
