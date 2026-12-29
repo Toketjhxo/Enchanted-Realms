@@ -58,6 +58,20 @@ export function explorer(v:Avatar) {
   return rig(root,human(root,v.gender ? 3 : 1,appearance(v)),.80,v.gender ? 1.06 : 1.125);
 }
 
+export function makeCody(){
+  const root=new T.Group();
+  root.name='Cody';
+  return rig(root,human(root,3,{skin:'#ffba88',glow:'#ffdeb6',cut:0,hair:'#c92b1e',top:'#ffede1',trim:'#394d82',cowboy:true}),.84,1.12)
+}
+
+export function makeMelodine(){
+  const root=new T.Group();
+  root.name='Melodine';
+  const style={...appearance({gender:0,face:0,hair:2,hairColor:1,coat:2,pants:4}),
+    hair:'#9f81d9',top:'#9cdde9',trim:'#785ab7',musical:true};
+  return rig(root,human(root,1,style),.8,1.05);
+}
+
 export function guideFor(zone:number) {
   const root=new T.Group();
   root.name=['Lotje','Foxy','Walter','Pippa','Merlin'][zone];
@@ -67,6 +81,8 @@ export function guideFor(zone:number) {
     case 2: return rig(root,animal(root,6),.935,.88);
     case 3: return rig(root,animal(root,5),.895,1.19);
     case 4: return rig(root,human(root,2,undefined),.805,1.241);
+    case 5: return makeMelodine();
+    case 6: return makeCody();
     default: throw new Error('Unknown guide zone '+zone);
   }
 }

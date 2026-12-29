@@ -159,8 +159,8 @@ function eyes(pen,x,y,r,s,blink,look,opt){
  path(-.99,-.24,[-.975,upper,.78,upper+.21*h,.98,-.14],[.78,lower,-.975,lower,-.99,-.24]);
  k.save();k.clip();fill('#fff5e8');
  const center=-.047+look*s;
- dot(center,.084,.637,.817,'#301d20');dot(center,.07,.585,.774,'#784024');
- glow(center,-.36,.71,.67,'#dd8b48');dot(center,.127,.376,.469,'#2c1a17');
+ dot(center,.084,.637,.817,'#301d20');dot(center,.07,.585,.774,opt.blue?'#284c79':'#784024');
+ glow(center,-.36,.71,.67,opt.blue?'#70b5e3':'#dd8b48');dot(center,.127,.376,.469,opt.blue?'#142d53':'#2c1a17');
  const shade=k.createLinearGradient(0,.95,0,-.17);shade.addColorStop(0,'#2e1615c9');shade.addColorStop(1,'#25111300');
  k.fillStyle=shade;k.fillRect(-1,-1,2,2);
  dot(center-.215*s,.41,.115,.138,'#fffdf4');dot(center+.255*s,-.14,.047,.05,'#fff4d8');

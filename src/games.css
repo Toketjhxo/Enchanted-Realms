@@ -1,0 +1,45 @@
+﻿.mesa,.tabletop,.mesaShade,.song{position:fixed;inset:0}
+.tabletop{display:flex;flex-direction:column;padding:4px 1vw 1vh;background:radial-gradient(transparent 62%,#1d090944)}
+.ranchBar,.songBar{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.ranchBar{color:#ffeac4;font-weight:650;font-size:clamp(12px,1.55vw,19px)}
+.ranchBar strong{font:bold clamp(16px,2.1vw,30px) Georgia;color:#ffce77}
+.ranchBar button,.song button{padding:.52em .9em;font-size:clamp(12px,1.2vw,16px)}
+.cardGrid{container-type:size;display:grid;place-items:center;flex:1;min-height:0;--cols:var(--w);--rows:var(--h);grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);margin:auto;width:min(98vw,calc(85vh * var(--cols) / var(--rows) / 1.22 + 10vw))}
+.cardGrid button,.cardGrid button:is(:hover,:active):enabled{aspect-ratio:1/1.22;width:min(calc(93cqw / var(--cols)),calc(76cqh / var(--rows)));margin:0;padding:0;transform:none;border:0;border-radius:10%;box-shadow:0 3px 4px #210c0838;background:transparent;touch-action:manipulation}
+.cardGrid button[aria-disabled=true]{cursor:default}
+.cardGrid button[aria-disabled=false]:hover,.cardGrid button:focus-visible,.cardGrid .turned{outline:2px solid #ffdc80}
+.cardGrid .miss{outline:2px solid #ff7760}
+.cardGrid .found{outline:2px solid #64e1cb}
+.cardGrid .found:after{content:'✓';position:absolute;right:1%;bottom:1%;background:#116863;color:white;border-radius:100%;width:1.28em;font-size:clamp(9px,1vw,16px)}
+.cardGrid button{position:relative}
+.mesaShade,.song{display:grid;place-items:center;background:radial-gradient(ellipse at top,#f8af5b66,#481c16ed);padding:10px;overflow:auto}
+.mesaShade:only-child{
+ background-color:#994928;
+ background-image:radial-gradient(ellipse,#f6ae57a1,#5428207a),repeating-linear-gradient(45deg,transparent 0 42px,#ffe5a924 43px 45px,transparent 46px 52px),repeating-linear-gradient(-45deg,transparent 0 42px,#ffe5a924 43px 45px,transparent 46px 52px)
+}
+.ranch h1,.ranch h2{color:#79371f}
+.ranch,.scoreBook{border:4px solid #efb360;border-radius:28px;background:#fff3db;color:#603022;width:min(480px,95vw);padding:clamp(12px,3vh,36px);text-align:center;box-shadow:0 0 0 5px #703721,0 18px 56px #200f2066}
+.ranch h1,.scoreBook h1{font:bold clamp(24px,4vw,36px) Georgia;margin:.4em 0;letter-spacing:-.04em}
+.ranch img{width:min(20vh,146px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:4px solid #e8ab57}
+.ranch p{line-height:1.45;margin:10px 0}
+.ranch small{display:block;margin:10px}
+.badge{color:#13716c;font-size:13px;font-weight:800;letter-spacing:.13em}
+.ranch button,.ranchBar button{color:#673527;background:#ffe1a3}
+.ranch .deal,.ranch .deal:hover:enabled{color:white;background:#126c68}
+.stars{color:#db8024;font-size:42px;animation:twinkle 1.8s ease-in-out infinite alternate}
+@keyframes twinkle{to{transform:translateY(-5px) scale(1.09);color:#e9a130}}
+@media(max-aspect-ratio:1/1){.cardGrid{--cols:var(--h);--rows:var(--w)}}
+@media(max-width:720px){.ranchBar span{order:3;text-align:center;width:100%}.ranchBar button{padding:.5em}}
+.song{background:linear-gradient(90deg,#28234b24,#38255996);justify-items:end;padding:2vw}
+.scoreBook{width:min(540px,96vw);background:linear-gradient(155deg,#fffbfa,#ebe7ff);border-color:#fff;color:#433968;box-shadow:0 0 0 4px #b19dda,0 20px 70px #312c6655;padding:clamp(10px,2vh,28px)}
+.scoreBook h1{font-size:clamp(20px,3vw,30px)}
+.song button{margin:2px}
+.song .key,.song .tone{display:inline-grid;place-items:center;background:var(--note);color:#302451;border:2px solid white;font-weight:bold;border-radius:50%}
+.song .key{width:clamp(35px,8vw,52px);height:clamp(38px,7vh,62px);padding:0;border-radius:12px}
+.song .tone{width:clamp(22px,4vh,30px);aspect-ratio:1;margin:1px}
+.song .key.current{outline:3px solid #65519b}
+.song .history{font-size:clamp(12px,1.9vh,15px);margin:1vh 0;overflow:auto;max-height:42vh}
+.song .attempt{display:flex;align-items:center;justify-content:space-around;border-bottom:1px solid #9887bb38}
+.song p{font-size:clamp(13px,2vh,16px);margin:1vh 0}
+.song .primary{background:#58488a;color:white}
+@media(max-height:550px){.song .history{max-height:30vh}.ranch img{display:none}}

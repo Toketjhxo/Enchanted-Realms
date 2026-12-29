@@ -7,6 +7,7 @@ export class ValleyAudio {
   area = 0;
   pan?: StereoPannerNode;
   stream?: GainNode;
+  filter?: BiquadFilterNode;
   voices = 0;
   constructor(public settings: Save['settings']) {}
   start() {
@@ -31,7 +32,7 @@ export class ValleyAudio {
           filter = c.createBiquadFilter();
         source.buffer = b;
         source.loop = true;
-        filter.frequency.value = 740;
+        this.filter=filter;filter.frequency.value = 740;
         this.stream = c.createGain();
         this.pan = c.createStereoPanner();
         source.connect(filter).connect(this.stream).connect(this.pan).connect(this.buses[2]);
@@ -69,6 +70,14 @@ export class ValleyAudio {
   }
   step() {
     if (this.ctx?.state !== 'running') return;
+    if(this.area===7){
+      const chimes=[[146.83,220,329.63,369.99],[98,196,293.66,493.88],[123.47,185,277.18,369.99],[110,164.81,329.63,440]]
+      const n=this.beat++,ch=chimes[Math.floor(n/2)%4]
+      this.tone(ch[0],2.42,.066,'sine',0,1)
+      for(let j=0;j<4;j++)this.tone(ch[1+(j+n)%3]*(j===2?2:1),1.35,.033,'sine',j*.55,1)
+      if(n%2===0)this.tone(ch[3]*1.5,1.96,.012,'triangle',.83,1)
+      return
+    }
     const chords = [
       [261.63, 329.63, 392, 493.88],
       [220, 261.63, 329.63, 392],
@@ -83,9 +92,10 @@ export class ValleyAudio {
     if (i === 2 && !this.area)
       for (let j of [0, 1, 2]) this.tone(1690 + 120 * (j % 2), 0.135, 0.018, 'sine', j * 0.17, 2);
   }
-  ambient(d: number, x: number, k: string) {
+  ambient(d: number, x: number, k: string,underground=false) {
     if (this.ctx) {
-      this.stream?.gain.setTargetAtTime(0.07 + d * 0.45, this.ctx.currentTime, 0.25);
+      this.filter?.frequency.setTargetAtTime(this.area===7?underground?166:360:740,this.ctx.currentTime,.32)
+      this.stream?.gain.setTargetAtTime(this.area===7?underground?.43:.26:0.07 + d * 0.45, this.ctx.currentTime, 0.25);
       this.pan?.pan.setTargetAtTime(x * 0.6, this.ctx.currentTime, 0.2);
     }
     if (k) this.fx(k);
@@ -139,6 +149,26 @@ export class ValleyAudio {
     source.onended = () => this.voices--;
   }
   fx(k: string) {
+    if(k==='stone'){
+      this.tone(138,.109,.114,'triangle');this.tone(735,.047,.048,'triangle',.041);return
+    }
+    if(k==='align'){this.tone(622,.28,.044,'sine',.121);return}
+    if(k==='stop'){this.tone(116,.3,.11,'triangle');return}
+    if(k==='restore'){[293.66,440,554.37,739.99].forEach((v,i)=>this.tone(v,.76,.084,'sine',i*.102));return}
+    if(k.startsWith('star')){
+      const i=+k.slice(-1);this.tone(988+i*244,.45,.057,'sine',.41+i*.2);return
+    }
+    if(k==='bubble'){
+      const c=this.ctx
+      if(!c||!this.buses[3])return
+      for(let i=0;i<9;i++){
+        const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.088,f=62+Math.random()*79
+        o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.72,t+.14)
+        g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.057,t+.034);g.gain.exponentialRampToValueAtTime(.0001,t+.166)
+        o.connect(g).connect(this.buses[3]);o.start(t);o.stop(t+.18)
+      }
+      return
+    }
     if(k==='launch'||k==='pop'){
       const c=this.ctx;
       if(!c||this.voices>24)return;

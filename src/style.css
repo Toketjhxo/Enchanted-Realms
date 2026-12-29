@@ -197,15 +197,21 @@ aside strong {
 .controls {
   bottom: 1.6rem;
   left: 1.5rem;
-  padding: 0.86rem 1.25rem;
-  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem .95rem;
+  max-width: calc(50vw - 16rem);
+  padding: .86rem 1rem;
+  font-size: .77rem;
   font-weight: 600;
   background: #fff8ebeb;
 }
+.controls span { white-space: nowrap }
+.controls kbd { background: #e4d7bf; margin-right: .32rem }
 .action,
 .toast {
   left: 50%;
-  bottom: 16%;
+  bottom: max(16vh,6.4rem);
   translate: -50% 0;
   padding: 0.85em 1.6em;
   border-radius: 4rem;
@@ -220,11 +226,14 @@ kbd {
   margin-right: 0.65rem;
 }
 .toast {
-  bottom: 5%;
+  width: max-content;
+  max-width: min(90vw,34rem);
+  text-align: center;
   pointer-events: none;
   background: #fff5d8;
   font-size: 0.88rem;
 }
+.action ~ .toast { bottom: calc(max(16vh,6.4rem) + 4.25rem) }
 .shade {
   position: fixed;
   inset: 0;
@@ -589,9 +598,6 @@ aside small {
 .belt .shape {
   font-size: 1.14rem;
 }
-.controls {
-  font-size: 0.77rem;
-}
 @media (max-width: 1240px) {
   .controls {
     display: none;
@@ -744,10 +750,9 @@ h2 {
 .lettersGrid svg{position:absolute;width:100%;height:100%;pointer-events:none}
 .lettersGrid span{position:relative;display:grid;place-items:center;line-height:1;border-radius:32%;min-width:0;min-height:0}
 .lettersGrid span:hover,.lettersGrid span.anchor{background:#9cd8cd8c}
-.lettersGrid .hinted{box-shadow:inset 0 0 0 2px #c28927;background:#ffdc81}
 .wordList{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.24rem;max-height:min(37vh,calc(85vh - 21rem));overflow:auto;padding:.22rem}
-.wordList button{padding:.32em;font-size:min(.87rem,1.13vw);box-shadow:none;background:#f4e4d7;border:none;letter-spacing:.025em}
-.wordList button:disabled{text-decoration:line-through;background:#bde6cf;opacity:.82}
+.wordList span{text-align:center;border-radius:.5rem;padding:.32em;font-size:min(.87rem,1.13vw);box-shadow:none;background:#f4e4d7;border:none;letter-spacing:.025em}
+.wordList .found{text-decoration:line-through;background:#bde6cf;opacity:.82}
 @media(max-height:720px){.searchLayout section{gap:.42rem}.searchLayout section>button{padding:.54rem .8rem}.searchLayout p{font-size:.89rem}.wordList{max-height:34vh}}
 
 
@@ -864,3 +869,19 @@ button:focus-visible {outline:3px solid #298e93;outline-offset:3px}
 .title p{max-width:23vw}
 .title button{max-width:24vw}
 .skyview{position:fixed;inset:auto 0 2.4vh;text-align:center}
+.lunar.realms{background:radial-gradient(circle,#514266,#2f2649);border-radius:50%;width:min(61vh,48vw,30rem)}
+.realms button{position:absolute;translate:-50% -50%;padding:0;margin:0;border:none;box-shadow:none;background:none;min-width:0}
+.realms .isleName{font: bold clamp(10px,1.55vh,13px) Georgia;color:#fff;text-shadow:0 1px 3px #281937,0 0 3px #281937,0 0 2px #281937;aspect-ratio:1;display:grid;place-content:end center;white-space:nowrap;line-height:1;transform:translateY(9px)}
+.realms .friendPin{border:1px solid white;color:#392247;width:16px;height:16px;border-radius:50%;font:bold 11px Georgia}
+.realms .mapPlayer{background:#ffef81;filter:drop-shadow(0 1px 2px #35114a)}
+.atlas .friendRow{width:100%;margin:.22rem 0;display:flex;align-items:center;justify-content:space-between;font-size:.95rem;padding:.45rem .7rem;gap:.5rem}
+.friendRow span{font-size:.77rem}
+.atlas section p{margin:.5rem 0}
+@media(max-height:700px){
+ .map main{padding:.95rem 1.5rem}
+ .map h2{margin:.15rem 0}
+ .atlas{margin:.35rem 0}
+ .atlas h3{margin:.2rem 0;font-size:1.45rem}
+ .atlas .friendRow{margin:.15rem 0;padding:.32rem .62rem}
+ .atlas section p{font-size:.9rem;line-height:1.33;margin:.32rem 0}
+}

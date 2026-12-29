@@ -24,7 +24,7 @@ const weave=grain();
 export const breeze={value:0};
 
 export async function loadAtelier(){
-  for(const file of ['atelier.glb?v=112','storybook.glb?v=2']){
+  for(const file of ['atelier.glb?v=112','storybook.glb?v=2','dragon.glb?v=1']){
   const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(import.meta.env.BASE_URL+file);
   gltf.scene.traverse(object=>{
     const node=object as T.Mesh<T.BufferGeometry,T.Material>;
@@ -104,33 +104,30 @@ export function gardenCulling(group:T.Object3D){
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const all=mesh.instanceMatrix.array.slice();
     const tall=/Orchard|Horizon|Fir/.test(mesh.name);
-    const small=/Bells|Grass|Toadstools|Twig/.test(mesh.name);
     const radius=tall?7:mesh.name.startsWith('Stone')?8:1.55;
-    // Shore rocks support the skyline trees. Cull both by view, never by distance.
-    const range=small?26:tall||mesh.name.startsWith('Stone')?Infinity:56;
-    return [{all,mesh,radius,range}];
+    return [{all,mesh,radius}];
   });
   const matrix=new T.Matrix4(),frustum=new T.Frustum(),sphere=new T.Sphere();
   const previous=new T.Matrix4();
-  return (camera:T.Camera,shadows:boolean,quality:boolean)=>{
-    camera.updateMatrixWorld();
-    matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  return (camera:T.Camera,shadows:boolean)=>{
+    // Test island-local instance positions against the camera in the same space.
+    group.updateWorldMatrix(true,false);
+    matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(group.matrixWorld);
     if(!shadows&&matrix.equals(previous))return;
     if(shadows)previous.identity();
     else previous.copy(matrix);
     frustum.setFromProjectionMatrix(matrix);
-    for(const {mesh,all,range,radius} of batches){
+    for(const {mesh,all,radius} of batches){
       const attr=mesh.instanceMatrix;
       if(shadows){
         attr.array.set(all);
         mesh.count=all.length/16;
       }else{
         mesh.count=0;
-        const max=range*(quality?1:.75);
         sphere.radius=radius;
         for(let i=0;i<all.length;i+=16){
           sphere.center.fromArray(all,i+12);
-          if(camera.position.distanceToSquared(sphere.center)>max*max||!frustum.intersectsSphere(sphere)) continue;
+          if(!frustum.intersectsSphere(sphere)) continue;
           const offset=mesh.count++*16;
           for(let j=0;j<16;j++)attr.array[offset+j]=all[i+j];
         }

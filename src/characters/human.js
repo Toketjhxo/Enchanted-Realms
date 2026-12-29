@@ -12,6 +12,14 @@ export function human(stage,id,style){
  const hair=mat(braid,.59),locks=mat(highlight,.61);
  finishFabric(locks,hairMap,1.3,1);finishFabric(hair,hairMap,1.7,1);
  const pants=fabric(boy?style.trim:0x69412c),jacket=fabric(girl?style.top:0xbd4e45),skirtMat=fabric(girl?style.trim:0xe4a266),blouse=fabric(boy?style.top:0xffe6bc),plum=fabric(0x56306d),band=fabric(0x382246);
+ const cowboy=style?.cowboy;
+ if(cowboy){
+   const tile=document.createElement('canvas');tile.width=tile.height=64;
+   const c=tile.getContext('2d');
+   c.fillStyle='#ffedd9';c.fillRect(0,0,64,64);c.fillStyle='#bf1425a6';c.fillRect(0,0,32,64);c.fillRect(0,0,64,32);
+   const tex=new T.CanvasTexture(tile);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(13,6);
+   blouse.map=tex;blouse.color.set(0xffffff)
+ }
  let lastBlink=-1,lastLook=-1;
  function face(blink,look){
   if(abs(blink-lastBlink)<.005&&abs(look-lastLook)<.009)return;lastBlink=blink;lastLook=look;
@@ -22,7 +30,7 @@ export function human(stage,id,style){
    glow(s*.34,-.16,.19,.105,'#f463509e');
    if(!wiz)for(const [x,y,r] of [[.28,-.109,.007],[.34,-.14,.005],[.315,-.095,.006],[.255,-.137,.005],[.126,-.106,.0045],[.168,-.086,.005],[.359,-.112,.004],[.214,-.121,.004]])
     dot(s*x,y,r,r,'#a04d3c99');
-   eyes(pen,.235,-.063,.116,s,blink,look,{tall:1.04,lash:girl,brow:girl?'#894a25':'#4c2921',high:1.39})
+   eyes(pen,.235,-.063,.116,s,blink,look,{tall:cowboy?1.235:1.04,blue:cowboy,lash:girl,brow:cowboy?'#a02e24':girl?'#894a25':'#4c2921',high:1.39})
   }
   smile(pen,0,-.219,.133,boy);tx.needsUpdate=true
  }
@@ -38,7 +46,20 @@ export function human(stage,id,style){
  }
  const hairIndex=portrait.children.length;
  if(style?.cut===2){
-   twinBuns(portrait,braid,braid.clone().multiplyScalar(.49),highlight);
+   const buns=twinBuns(portrait,braid,braid.clone().multiplyScalar(.49),highlight);
+   if(style.musical){
+     const ribbon=fabric(0xff9fbe),chime=mat(0xffda73);
+     for(const {s,pivot} of buns){
+       const bow=group(pivot,.102*s,.014,-.263);
+       for(const k of signs){
+         oval(bow,ribbon,k*.091,.025,0,.115,.076,.048).rotation.z=k*.39;
+         oval(bow,ribbon,k*.052,-.09,.01,.038,.127,.021).rotation.z=k*.34
+       }
+       oval(bow,chime,0,0,-.038,.052,.054,.047);
+       oval(bow,chime,.023,-.212,-.026,.061,.043,.029);
+       line(bow,chime,[[-.023,-.21,-.026],[-.023,-.071,-.026],[-.096,-.103,-.026]],.017)
+     }
+   }
  }else{
  grid(portrait,hair,72,32,(u,v)=>{
   const a=tau*(u-.5),d=abs(a),t=(1.03+.7*smooth(d,.65,1.27)+1.052*smooth(d,1.33,2.34))*(1-v);
@@ -88,6 +109,9 @@ export function human(stage,id,style){
   if(!wiz)for(const s of signs)curl([[.055*s,.479,.178],[.091*s,.632,.133],[.193*s,.709,.084],[.28*s,.661,.049]],[.054,.064,.03,.001]);
  }
  }
+ if(cowboy)for(const lock of portrait.children.slice(hairIndex)){
+   lock.scale.y*=.87;lock.position.y-=.036
+ }
  if(wiz)for(const obj of portrait.children.slice(hairIndex)){
   if(!(obj instanceof T.Mesh))continue;
   const g=obj.geometry,pos=g.attributes.position;
@@ -126,6 +150,26 @@ export function human(stage,id,style){
   bag=group(torso,-.385,-.176,.287);bag.rotation.y=-.463;
   box(bag,cognac,0,-.054,0,.326,.266,.133,.05);box(bag,leather,0,-.007,.056,.32,.151,.061,.03);
   jewel(bag,0,-.02,.09,.037);jewel(bag,-.042,-.13,.073,.048);
+ }else if(cowboy){
+   const felt=mat(0x9b4924),hat=group(portrait,0,.423,-.061),scarf=mat(0xe43429);
+   hat.rotation.x=-.075;hat.rotation.z=.074;
+   lathe(hat,felt,[[0,0],[.624,0],[.603,.164],[.49,.494],[.421,.552],[.31,.538],[0,.48]],0,0,.95);
+   const brim=(a,r)=>[r*sin(a),.04+.29*pow(abs(sin(a)),5)*r*r-.093*cos(2*a)*r*r,r*cos(a)*.836];
+   grid(hat,felt,80,10,(u,v)=>brim(tau*u,.34+.64*v)).material.side=T.DoubleSide;
+   line(hat,mat(0xc37738),Array.from({length:81},(_,i)=>brim(tau*i/80,.98)),.028);
+   lathe(hat,mat(0x218b8f),[[.63,.092],[.587,.244]],0,0,.96);star(hat,0,.194,.589,.126);
+   lathe(torso,pants,[[0,-.339],[.32,-.249],[.344,-.025],[.311,.018]],0,0,.86);
+   lathe(torso,leather,[[.339,-.068],[.354,-.056],[.354,.047],[.332,.058]],0,0,.89);
+   oval(torso,gold,0,-.01,.316,.106,.091,.029);star(torso,0,0,.354,.062);
+   for(const s of signs){
+    const vest=oval(torso,felt,s*.225,.269,.121,.133,.237,.153);
+    vest.rotation.z=-s*.18;
+    line(torso,thread,[[s*.113,.113,.237],[s*.21,.086,.242],[s*.319,.157,.16]],.009)
+   }
+   star(torso,-.202,.258,.28,.064);
+   ring(torso,scarf,0,.468,0,.259,.074,.93);
+   grid(torso,scarf,18,14,(u,v)=>[(u-.5)*.49*(1-v)+v*.048,.485-.263*v,.292-.093*(2*u-1)**2*(1-v)+.054*sin(PI*v)]).material.side=T.DoubleSide;
+   star(torso,.04,.353,.35,.038)
  }else if(boy){
   lathe(torso,pants,[[0,-.361],[.267,-.318],[.348,-.216],[.351,-.071],[.338,.02],[0,.034]],0,0,.842);
   lathe(torso,pants,[[.345,-.062],[.361,-.045],[.361,.02],[.346,.036]],0,0,.865);
@@ -260,7 +304,10 @@ export function human(stage,id,style){
    box(foot,cognac,0,-.049,.058,.264,.159,.414,.075);
    box(foot,sole,0,-.119,.061,.274,.05,.427,.021);
    ring(foot,leather,0,.106,0,.131,.011);box(foot,cognac,0,.038,.113,.171,.143,.059,.022);
-   for(let j=0;j<3;j++)for(const d of signs)line(foot,skirtMat,[[-.067,.032+j*.034+.017*d,.134],[0,.032+j*.034,.149],[.067,.032+j*.034-.017*d,.134]],.007)
+   if(cowboy){
+    lathe(shin,cognac,[[.134,-.44],[.144,-.26],[.177,-.169]]);
+    ring(shin,leather,0,-.169,0,.177,.019);star(shin,0,-.245,.164,.058)
+   }else for(let j=0;j<3;j++)for(const d of signs)line(foot,skirtMat,[[-.067,.032+j*.034+.017*d,.134],[0,.032+j*.034,.149],[.067,.032+j*.034-.017*d,.134]],.007)
   }
   const arm=group(torso,.248*s,.394,0),elbow=group(arm,0,-.329,0);
   let sleeve;
@@ -283,10 +330,10 @@ export function human(stage,id,style){
   return (t,f,m,bob,q,greet)=>{
    pantsLeg.userData.bend(update(f,m,bob));
    if(!wiz){
-    const hi=girl&&s>0?greet:0;
-    arm.rotation.order='ZXY';arm.rotation.z=s*(.359+(girl&&s<0?.224:0)+.022*sin(3*t)+hi*1.013+(s===1&&boy?.44*greet:0));
+    const hi=(cowboy||girl)&&s>0?greet:0;
+    arm.rotation.order='ZXY';arm.rotation.z=s*(.359+(girl&&s<0?.224:0)+.022*sin(3*t)+hi*(cowboy?1.44:1.013)+(s===1&&boy&&!cowboy?.44*greet:0));
     arm.rotation.x= .066+s*.49*m*cos(q-.15)*(1-hi)*(boy&&s>0?1-greet:1);
-    elbow.rotation.order='ZXY';elbow.rotation.x=-.25-m*(.211-.141*s*cos(q-.59))-hi*.156-((boy&&s>0)?.19*greet:0);elbow.rotation.z=hi*(.689+.181*sin(t*12))-(s===1&&boy?1.019*greet:0);
+    elbow.rotation.order='ZXY';elbow.rotation.x=-.25-m*(.211-.141*s*cos(q-.59))-hi*.156-((boy&&s>0)?.19*greet:0);elbow.rotation.z=hi*(.689+.181*sin(t*12))-(s===1&&boy&&!cowboy?1.019*greet:0);
     sleeve.userData.bend(elbow.rotation.x,elbow.rotation.z)
    }
   }

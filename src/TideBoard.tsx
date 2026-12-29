@@ -55,14 +55,14 @@ export function TideBoard({s,leave,refresh,fx,unlock,advance}:{advance:()=>void;
       </section>
       {(reset||won||b.over)&&!moving&&<article>
         <h2>{reset?'Start over?':level?'Level '+s.tideLevel+' complete!':won?'2048!':'No moves left'}</h2>
-        <p>{reset?'This will clear the current board.':won?b.score+' points · '+(s.tideWon?'The moon bridge is open!':'Keep playing to finish this level.'):'Try a new pair of tiles.'}</p>
+        <p>{reset?'This will clear the current board.':won?b.score+' points · '+(s.tideWon?'Level complete!':'Keep playing to finish this level.'):'Try a new pair of tiles.'}</p>
         {s.tideWon&&!reset&&<button className="primary" onClick={advance}>Level {s.tideLevel+1} · {tileCount(s.tideLevel+1)} tiles · {tideTarget(s.tideLevel+1)} points</button>}
         {won&&!b.over&&!reset&&<button onClick={()=>{if(completed(b))b.endless=true;celebrate(false);refresh()}}>Keep playing this board</button>}
         {(reset||b.over)&&<button className="primary" onClick={()=>{s.tide=newTide();celebrate(false);confirm(false);refresh()}}>New board</button>}
         <button onClick={reset?()=>confirm(false):leave}>{reset?'Cancel':'Back to the water'}</button>
       </article>}
     </div>
-    <p>{s.tideWon?'Keep merging equal tiles to reach 2048 and beyond.':'Slide with the arrow keys. '+Math.max(0,tideTarget(s.tideLevel)-b.score)+' points to open the moon bridge.'}</p>
+    <p>{s.tideWon?'Keep merging equal tiles to reach 2048 and beyond.':'Slide with the arrow keys. '+Math.max(0,tideTarget(s.tideLevel)-b.score)+' points to finish this level.'}</p>
     <footer>
       {arrows.map((key,i)=><button aria-label={key} key={key} disabled={reset||won||b.over} onClick={()=>turn(key)}>{['←','↑','→','↓'][i]}</button>)}
       <button disabled={reset||won||b.over} onClick={()=>confirm(true)}>Restart</button>

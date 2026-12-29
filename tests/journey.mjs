@@ -27,7 +27,7 @@ try{
  const wait=n=>p.waitForTimeout(n),key=k=>p.keyboard.press(k),click=name=>p.getByRole('button',{name}).first().click(),
  shot=async n=>{await wait(520);await p.screenshot({path:'tests/shots/'+n+'.jpg',quality:88})};
  await p.goto('http://127.0.0.1:'+port+'/?survey');
- await click(/New game/);await click(/Start mission/);await click(/See you/);await wait(500);
+ await click(/New game/);await click(/Start mission/);await wait(500);
  const pose=()=>p.evaluate(()=>JSON.parse(document.querySelector('canvas').dataset.pose));
  const act=()=>p.locator('.action').allTextContents().then(a=>a.join(''));
  let side=false,water=false,meadow=false,library=false;

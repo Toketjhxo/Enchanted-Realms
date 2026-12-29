@@ -15,7 +15,7 @@ export async function playStory({p,wait,act,walk,cross,key,click,shot,pose,enter
  const pickups=()=>p.evaluate(()=>JSON.parse(document.querySelector('canvas').dataset.pickups));
  await resume({});assert.deepEqual(await pickups(),Array(40).fill('archItem'));
  await key('p');await click(/Main menu/);await click(/New game/);await shot('female');
- await click(/^Male$/);await shot('male');await click(/Start mission/);await click(/See you/);await wait(600);
+ await click(/^Male$/);await shot('male');await click(/Start mission/);await wait(600);
  assert.deepEqual(await pickups(),Array(25).fill('part'));assert.equal((await read()).avatar.gender,1);
  await shot('new-game');console.log('New mission clears all 40 flower supplies, 25 machine parts visible');
  const unlocked={arch:seq(40),bench:seq(30),petals:{...garden(1),won:true,flowers:[]}};
@@ -63,7 +63,7 @@ export async function playStory({p,wait,act,walk,cross,key,click,shot,pose,enter
  await go(...letterPads.slice(1,6),...stair.reverse(),at(15.68,5.1),at(0,5));
  const court=[at(0,7),at(0,11),at(2,14),at(5,17),at(5,22),at(0,30)];
  async function desk(){
-   await walk(origin,2.77);await key('e');await click(/Start chapter|Resume word search/);
+   await walk({x:0,z:15},.55);await key('e');await click(/Start chapter|Resume word search/);
    await p.locator('.lettersGrid').waitFor();
  }
  await desk();await shot('chapter-one');
@@ -89,7 +89,7 @@ export async function playStory({p,wait,act,walk,cross,key,click,shot,pose,enter
  for(const entry of g.entries.slice(2))await solve(entry);
  await click(/Next chapter/);assert.equal((await read()).search.entries.length,20);
  await shot('chapter-two');console.log('Solved chapter 1 with a return to the moon, reload and resume');
- await resume({...unlocked,library:true,introductions:Array(5).fill(true),alphabet:seq(26),search:generate(10),x:0,z:2.6,yaw:0});
+ await resume({...unlocked,library:true,introductions:Array(5).fill(true),alphabet:seq(26),search:generate(10),x:0,z:15,yaw:0});
  await desk();await shot('chapter-ten');
  const big=(await read()).search;await solve(big.entries[99],true);await solve(big.entries[0]);
  assert.equal(big.entries.length,100);

@@ -1,16 +1,22 @@
-import {roots,extras,distant} from './skylands';
+import {emberPeak,emberHeight} from './ember'
+import type {Display} from './flowBoard'
+import {canStand} from './ranch';
+import {amberMesa,ranchFloor,desertBlocks} from './mesaLand';
+import {cloudsong,cloudFloor,cloudObstacles} from './cloudsong';
+import {roots,extras,distant,outerProps} from './skylands';
 import {radiance} from './radiance';
 import {art,breeze,butterflies,contact,gardenCulling} from './atelier';
 import {ground,gardens,elevation,groundShade} from './gardens';
 import {waters} from './water';
-import {library,keeper} from './library';
+import {wanderers,villagers} from './wander';
+import {woven,housePath,names,rainbow,localFromMoon,landing,edge,bridgeHeight} from './data';
+import {library} from './library';
 import {appearance,explorer,guideFor,type Character} from './characters';
-import {storyFloor} from './stairs';
-import {crossing} from './scenery';
+import {storyFloor,entranceBook} from './stairs';
+import {crossing,sceneryDetail} from './scenery';
 import {islands,localToMoon,stepAcross,deckY} from './data';
 import {bookOpen,bookPath,flowerPath,bloomOpen,pippa,supplies,material} from './data';
-import {navigation} from './roam';
-import { forestPath, waterPath, powered, isPickup,houses, region, walter, fox, blockType, trees, pitAt, fall, total } from './data';
+import { forestPath, waterPath, powered, isPickup,houses, region, walter, fox, blockType, trees, total } from './data';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { distance, seq, shapes, spots, tint, type Save, type Spot } from './data';
@@ -218,27 +224,31 @@ function tideTable(g:G){
   const panel=group(g,0,2.18);
   panel.rotation.y=-.83;
   box(panel,navy,0,0,0,2.8,1.93,.36);
+  cyl(panel,gold,0,1.02,0,.29,.15);
+  cyl(panel,navy,0,1.13,0,.23,.13);
   for(const k of [-1,1]){
-    box(panel,k===1?'#9ae2dc':'#ffe6b4',k*.654,0,.221,1.21,1.36,.25);
-    for(const z of [-.36,.36]){
-      const n=group(panel,k*.654,0,z);
-      if(z<0)n.rotation.y=Math.PI;
+    // The lanterns in Sconces1 sit above the rounded corners of the panel.
+    cyl(panel,gold,k*1.173,1.02,0,.13,.24);
+    for(const side of [-1,1]){
+      box(panel,k===1?'#9ae2dc':'#ffe6b4',k*.654,0,side*.221,1.21,1.36,.25);
+      const n=group(panel,k*.654,0,side*.36);
+      if(side<0)n.rotation.y=Math.PI;
       for(const y of [-.42,0,.42])box(n,navy,0,y,0,.59,.115,.06);
       for(const l of [-1,1])box(n,navy,l*.246,l*.21,0,.104,.49,.06);
     }
   }
   droplet(group(panel,0,3.76-2.18,0),.82);
 }
-function moonTrail(g:G,points:Point[],accent:string){
+function moonTrail(g:G,points:Point[],accent:string,multicolor=false){
   const curve=new T.CurvePath<T.Vector3>();
   const vertices=points.map(p=>new T.Vector3(p.x,0,p.z));
   for(let i=1;i<vertices.length;i++)curve.add(new T.LineCurve3(vertices[i-1],vertices[i]));
-  const len=curve.getLength(),rows=Math.round((len-3.24)/.71);
+  const len=curve.getLength(),rows=Math.round((len-1.62)/.71);
   const baseColor=new T.Color(accent);
   const shades=[-.08,0,.12,.24,.31].map(f=>'#'+baseColor.clone().lerp(new T.Color('#fff1dd'),f).getHexString());
   const mortar='#'+baseColor.clone().multiplyScalar(.58).getHexString();
   for(let i=0;i<rows;i++){
-    const step=(len-3.24)/rows;
+    const step=(len-1.62)/rows;
     const a=curve.getPoint((1.62+i*step)/len),b=curve.getPoint((1.62+(i+1)*step)/len);
     const q=group(g,(a.x+b.x)*.5,0,(a.z+b.z)*.5);
     q.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
@@ -247,7 +257,7 @@ function moonTrail(g:G,points:Point[],accent:string){
     const edges=i%2?[-.873,-.47+seam,.351+seam,.873]:[-.873,seam,.873];
     for(let j=1;j<edges.length;j++){
       const left=edges[j-1],right=edges[j];
-      const p=box(q,shades[(i*3+j*2)%5],(left+right)*.5,.071,0,right-left-.017,.109,step-.015);
+      const p=box(q,multicolor?rainbow[Math.floor(i/4)%rainbow.length]:shades[(i*3+j*2)%5],(left+right)*.5,.071,0,right-left-.017,.109,step-.015);
       p.rotation.y=.048*Math.sin(i+j*8);
     }
     if(i>2&&i%9===4){
@@ -268,48 +278,6 @@ function characterShadow(g:G,x:number,y:number,z:number,r:number){
   return shadow;
 }
 
-// Meadow visitors share the explorer rig and retain their individual palettes.
-function flowerGirls(g:G){
-  return seq(3).map(i=>{
-    const q=group(g,[-5,5,-4][i],0,[-4,3,7][i]);
-    q.rotation.y=[.66,-2.16,2.72][i];q.scale.setScalar(.81);
-    q.position.y=elevation(q.position.x,q.position.z,3);
-    const character=explorer({gender:0,face:i,hair:i===1?2:1,hairColor:[0,1,2][i],coat:[5,0,2][i],pants:[1,6,5][i]});
-    q.add(character.root);
-    const shadow=characterShadow(g,q.position.x,q.position.y,q.position.z,.68);
-    return {q,shadow,character,route:[] as Point[],pause:2+i};
-  });
-}
-function stroll(girls:ReturnType<typeof flowerGirls>,nav:ReturnType<typeof navigation>,s:Save,dt:number){
-  for(const girl of girls){
-    const {q,character}=girl,pos=q.position;
-    const wave=distance(pos,s)<2.9;
-    if(!wave&&girl.pause<=0&&!girl.route.length){
-      girl.route=nav.route(pos,nav.destination(pos));
-    }
-    const target=wave?s:girl.route[0];
-    let walking=false;
-    girl.pause-=dt;
-    if(target){
-      const angle=Math.atan2(target.x-pos.x,target.z-pos.z)-q.rotation.y;
-      q.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*6);
-      if(!wave){
-        const d=distance(pos,target),step=Math.min(dt*.91,d);
-        if(d>0){
-          pos.x+=(target.x-pos.x)*step/d;pos.z+=(target.z-pos.z)*step/d;
-        }
-        walking=step>0;
-        if(d<.08){
-          girl.route.shift();
-          if(!girl.route.length)girl.pause=3+Math.random()*5;
-        }
-      }
-    }
-    pos.y=elevation(pos.x,pos.z,3);
-    girl.shadow.position.set(pos.x,pos.y+.046,pos.z);
-    character.update(dt,s.settings.motion,walking,wave);
-  }
-}
 function flowerTable(g:G,s:Save){
   const [flowers,boards,screws]=supplies(s.bench,true).map(m=>m.count);
   art(g,'Dais3');
@@ -412,12 +380,11 @@ export function world(
   get: () => Save,
   mode: () => string,
   near: (p?: Spot) => void,
-  onFall: (n: number) => void,
-  greet: () => void,
+  speaker: () => number,
   arrive: () => void,
   sound: (d: number, x: number, k: string) => void,
 ) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true }),
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }),
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(49, 1, 0.1, 850);
   const illuminate=radiance(renderer,scene);
@@ -442,12 +409,12 @@ export function world(
     new T.SphereGeometry(540, 40, 28),
     new T.ShaderMaterial({
       side: T.BackSide,
-      uniforms: { high:{value:new T.Color(.09,.085,.29)},time:{value:0},space:{value:true},low: { value: new T.Color('#f6caba') } },
+      uniforms: { twilight:{value:false},daylight:{value:false},high:{value:new T.Color(.09,.085,.29)},time:{value:0},space:{value:true},low: { value: new T.Color('#f6caba') } },
       vertexShader:
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:
         `
-        uniform vec3 high,low;uniform float time;uniform bool space;
+        uniform vec3 high,low;uniform float time;uniform bool space,daylight,twilight;
         varying vec3 v;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float field(vec2 p){
@@ -466,11 +433,25 @@ export function world(
           col+=vec3(.13,.21,.37)*cloud*cloud+haze*mix(vec3(.19,.46,.74),vec3(.68,.21,.75),smoothstep(-.5,.4,dir.x));
           vec2 st=vec2(atan(dir.z,dir.x),asin(dir.y))*240.;
           col+=vec3(.89,.76,.98)*step(.97,hash(floor(st)))*exp(-17.*dot(fract(st)-.5,fract(st)-.5));
+          if(daylight){
+            col=mix(vec3(1.,.823,.633),vec3(.397,.746,.997),smoothstep(-.1,.53,h));
+            col=mix(col,vec3(1.,.96,.882),smoothstep(.59,.78,cloud)*smoothstep(.0,.24,h));
+          }
+          if(twilight){
+            col=mix(vec3(1.,.375,.19),vec3(.225,.053,.175),smoothstep(-.34,.235,h+.19*(cloud-.5)));
+            col=mix(col,vec3(.14,.036,.13),smoothstep(.38,.93,h));
+            col=mix(col,vec3(.87,.285,.236),smoothstep(.54,.71,cloud)*.69);
+            col=mix(col,vec3(.63,.196,.32),smoothstep(.05,.52,-h));
+          }
+          if(!space)col=mix(col,vec3(.055,.14,.41),.53);
           gl_FragColor=vec4(pow(col,vec3(2.2)),1.);
           #include <colorspace_fragment>
         }`,
     }),
   );
+  // Draw space behind all geometry, including the far shore in wide views.
+  sky.renderOrder=-100;
+  sky.material.depthWrite=false;
   scene.add(sky);
   const flutter=butterflies(scene);
   const sprite=document.createElement('canvas');
@@ -494,8 +475,6 @@ export function world(
   points.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
   const stars = new T.Points(points, new T.PointsMaterial({ color: '#fff8eb', size:2.48,map:fleck,transparent:true,depthWrite:false,fog:false }));
   scene.add(stars);
-  const sea=waters();
-  scene.add(sea.reflection,sea.falls);
   const pollen = new T.BufferGeometry(),
     dots = [];
   for (let j of seq(440))
@@ -508,8 +487,41 @@ export function world(
     const p=localToMoon(i,origin),land=group(cosmos,p.x,h,p.z);land.rotation.y=yaw;
     return land;
   });
+  const pools=shorelines.slice(1,4).map((land,index)=>{
+    const pool=waters();
+    pool.configure(index+1,false);
+    land.add(pool.reflection,pool.falls);
+    return pool;
+  });
   shorelines.forEach(roots);extras(cosmos);
-  const gates=islands.slice(1).map(a=>crossing(cosmos,a.i));
+  const crossings=group(cosmos),paths=group(shorelines[0]);
+  islands.slice(1).forEach(a=>crossing(crossings,a.i));
+  // Preserve a walkable ring around each outer island's central landmark.
+  const outcrops:Record<number,(Point&{r:number})[]>={
+    5:cloudObstacles,6:desertBlocks,
+    7:[],8:[{x:0,z:3,r:4.7},...[-7,0,7].map(x=>({x,z:-4,r:x?3.1:4.6})),...outerProps(8)],
+    9:[{x:0,z:-3,r:6},...outerProps(9)],10:[{x:0,z:-4,r:6},...outerProps(10)],11:[{...origin,r:8}]
+  };
+  // An older save can be inside a newly solid tree, tower or geode.
+  function clearLanding(s:Save){
+    if(s.outer<7||s.span)return;
+    if(s.outer===7){if(!ember.canWalk(s.x,s.z)){s.x=0;s.z=22}return}
+    const clear=(p:Point)=>Math.hypot(p.x,p.z)<=edge(s.outer)&&
+      outcrops[s.outer].every(o=>distance(p,o)>=o.r+.25);
+    if(clear(s))return;
+    for(let d=.25;d<=edge(s.outer);d+=.25){
+      for(let j=0;j<32;j++){
+        const angle=j*tau/32,p={x:s.x+d*Math.sin(angle),z:s.z+d*Math.cos(angle)};
+        if(clear(p)){Object.assign(s,p);return}
+      }
+    }
+    s.x=0;s.z=edge(s.outer)-1;
+  }
+  const ember=emberPeak(shorelines[7],shorelines[0]);
+  let peakView=0;
+  let flow:((dt:number)=>Display|undefined)|undefined;
+  const animateCloud=cloudsong(shorelines[5]);
+  const animateMesa=amberMesa(shorelines[6]);
   const animateHall=library(shorelines[4]);
   const terrains=shorelines.slice(0,4).map((land,i)=>{
     const landcover=group(land),door=group(land);
@@ -519,81 +531,112 @@ export function world(
     }
     bake(landcover);
     const cull=gardenCulling(landcover);
-    const details=landcover.children.map(o=>({o,full:(o as T.InstancedMesh).count}));
-    return {door,cull,details,landcover,far:distant(land,i,houses[i])};
+    return {door,cull,landcover,far:distant(land,i,houses[i]),base:group(land),rotor:group(land)};
   });
-  let doorPanel=terrains[0].door;
-  const base = group(scene),
-    rotor = group(scene, 0, 2.48, 0.21),
-    hero = group(scene),
+
+  const centers=islands.map(({i})=>localToMoon(i,origin));
+  const detail=shorelines.map(sceneryDetail);
+  const bridgeDetail=crossings.children.map(sceneryDetail);
+  const hero = group(scene),
     model = group(scene, 0, 0, 11),
     hands = group(camera);
   scene.add(camera);
-  const trails=seq(4).map(()=>group(shorelines[0]));
-  moonTrail(trails[3],bookPath,'#b69adc');
-  moonTrail(trails[2],flowerPath,'#efa4bb');
-  moonTrail(trails[0],forestPath,'#95d4a0');
-  moonTrail(trails[1],waterPath,'#82ccea');
-  for(const trail of trails)bake(trail);
-  let cullGarden:ReturnType<typeof gardenCulling>|undefined;
-  const residents=group(scene);
-  let girls:ReturnType<typeof flowerGirls>=[];
-  const portraits=characterShadow(scene,0,0,11,.83);
-  const guide = group(scene, crew.x, 0, crew.z);
-  const feet=characterShadow(scene,0,0,0,.894);
-  let npc:Character, player:Character|undefined;
-  const maps=new Map<number,ReturnType<typeof navigation>>();
-  let resident:Save|undefined,zone=-1,nav:ReturnType<typeof navigation>,path:Point[]=[];
-  let activity: 'roam'|'inside'|'home'|'exit'|'visit'='roam';
-  let attend:ReturnType<typeof keeper>;
-  const actor: Spot={...crew};
-  
-  function goHome(){
-    if(zone===4)return;
-    path=[...nav.route(actor),nav.inside];
-    activity='home';
+  for(const a of islands.slice(1)){
+    const trail=group(paths);
+    const path=housePath(a.i);
+    moonTrail(trail,path,a.color,a.i===5);
+    bake(trail);
   }
-  function knock(){
-    if(activity!=='inside')return false;
-    activity='exit';
-    path=[nav.entry];
-    return true;
+  const hub=group(paths,houses[0].x,0,houses[0].z);
+  cyl(hub,'#bc7952',0,.038,0,6.42,.09);
+  cyl(hub,'#ffdea2',0,.072,0,6.18,.08);
+  const portraits=characterShadow(scene,0,0,11,.83);
+  let resident:Save|undefined,zone=-1,player:Character|undefined;
+  let crowd=wanderers(()=>woven(get()),region(get())),tracked=-1;
+  const guides=crowd.visitors.map(({marker})=>{
+    const visitor=villagers[marker.id-names.length];
+    const guide=group(scene),npc=visitor?explorer(visitor):guideFor(marker.id);
+    if(visitor)guide.scale.setScalar(.85);
+    guide.add(npc.root);
+    return {guide,npc,feet:characterShadow(scene,0,0,0,.81),actor:{...crew,id:marker.id,name:marker.name}};
+  });
+  const sparkle=new T.MeshBasicMaterial({color:'#fff29c'});
+  const sparks=seq(18).map(()=>{
+    const bead=new T.Mesh(ball,sparkle);
+    bead.scale.setScalar(.083);scene.add(bead);return bead;
+  });
+  let lastRoute=-1,waypoint:Point|undefined;
+  function floorAt(x:number,z:number,area:number){
+    if(area===7)return emberHeight(x,z);
+    if(area===9)return .23*(1-T.MathUtils.smoothstep(Math.hypot(x,z),14.97,15.62));
+    return area===5?cloudFloor(x,z):area===6?ranchFloor(x,z):elevation(x,z,area)
   }
   function walk(s:Save,dt:number,m:string){
-    const waving=activity==='roam' && distance(actor,s)<2.21;
-    const walking=m==='play' && !waving && activity!=='inside' && activity!=='visit';
-    if(walking){
-      if(!path.length)path=nav.route(actor,nav.destination(actor));
-      const p=path[0], d=distance(p,actor);
-      const step=Math.min(d,dt*(activity==='roam'?1.42:3.25));
-      if(d>0){
-        guide.rotation.y=Math.atan2(p.x-actor.x,p.z-actor.z);
-        actor.x+=(p.x-actor.x)*step/d;
-        actor.z+=(p.z-actor.z)*step/d;
+    const here=localToMoon(zone,s);
+    crowd.visitors.forEach(({marker,move},i)=>{
+      const {guide,npc,feet,actor}=guides[i];
+      const close=!s.inBarn&&distance(here,marker)<(i===5||i===6?2.78:2.2)&&s.storyY<1;
+      const before=localFromMoon(zone,marker);
+      const walking=(m==='play'||m==='map'||m==='title'&&i!==5&&i!==6)&&!close&&move(dt);
+      const p=localFromMoon(zone,marker),local=localFromMoon(marker.area,marker);
+      const y=marker.y-islands[zone].h+(marker.span?0:floorAt(local.x,local.z,marker.area));
+      Object.assign(actor,p,{y});
+      guide.position.set(p.x,y,p.z);
+      feet.position.set(p.x,y+.056,p.z);
+      const speaking=(m==='crew'||m==='welcome')&&i===speaker();
+      guide.visible=feet.visible=!model.visible&&!s.inBarn&&(speaking||
+        (m!=='title'&&m!=='sky'&&m!=='confirm'&&distance(here,marker)<42));
+      if(!guide.visible)return;
+      if(speaking)guide.rotation.y=.15;
+      else if(close||walking){
+        const angle=close?Math.atan2(s.x-p.x,s.z-p.z):Math.atan2(p.x-before.x,p.z-before.z);
+        const turn=angle-guide.rotation.y;
+        guide.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-10*dt));
       }
-      if(step===d){
-        path.shift();
-        if(!path.length && activity==='home')activity='inside';
-        else if(!path.length && activity==='exit'){
-          activity='visit';
-          if(distance(s,actor)<3.6)greet();
-        }
+      npc.update(dt,s.settings.motion,!!walking,close||speaking);
+    });
+    const target=crowd.visitors[tracked]?.marker;
+    if(target&&distance(here,target)<2.2&&s.storyY<1)tracked=-1;
+    sparks.forEach(o=>o.visible=false);
+    if(!target||tracked<0||m!=='play')return;
+    const dest=localFromMoon(zone,target);
+    const bridge=s.span||zone||target.span||target.area;
+    const same=target.area===zone&&!target.span&&!s.span;
+    let to:Point=dest;
+    if(!same&&bridge){
+      const onRoute=target.span===bridge;
+      const outward=target.area===bridge;
+      const landingPoint=zone?{x:0,z:edge(zone)-2}:landing(bridge,29);
+      if(!s.span&&distance(s,landingPoint)>3.2)to=landingPoint;
+      else to=onRoute?dest:localFromMoon(zone,landing(bridge,outward?islands[bridge].d-edge(bridge)+1:edge(0)-1));
+    }
+    const grid=crowd.grids[zone];
+    if(grid&&!s.span&&Math.hypot(s.x,s.z)<27&&!grid.clear(s,to)){
+      if(clock.elapsedTime-lastRoute>.33||!waypoint||distance(s,waypoint)<.65){
+        const end=grid.points.reduce((a,b)=>distance(a,to)<distance(b,to)?a:b);
+        waypoint=grid.route(s,end).find(p=>distance(s,p)>.65);
+        lastRoute=clock.elapsedTime;
       }
-    } else if(waving||activity==='visit')guide.rotation.y=Math.atan2(s.x-actor.x,s.z-actor.z);
-    const y=elevation(actor.x,actor.z,zone);
-    guide.position.set(actor.x,y,actor.z);
-    feet.position.set(actor.x,y+(s.water?.064:.047),actor.z);
-    guide.visible=activity!=='inside'&&!model.visible;
-    feet.visible=guide.visible;
-    if(guide.visible)npc.update(dt,s.settings.motion,walking,waving||activity==='visit'||m==='crew'||m==='welcome');
-    // Swing inward to leave room for the guide's ears, tail and waving arm.
-    doorPanel.rotation.y=1.52*T.MathUtils.clamp((3-distance(actor,nav.inside))*1.6,0,activity==='inside'?0:1);
+      to=waypoint??to;
+    }
+    const d=distance(s,to);
+    sparks.forEach((o,j)=>{
+      const u=(j+1+clock.elapsedTime*2%1)*.52/Math.max(.1,d);
+      if(u>1)return;
+      const x=s.x+u*(to.x-s.x),z=s.z+u*(to.z-s.z);
+      const q=localFromMoon(bridge,localToMoon(zone,{x,z}));
+      const h=bridge&&Math.abs(q.x)<2.5&&q.z>=edge(bridge)&&q.z<=islands[bridge].d-edge(0)?
+        bridgeHeight(bridge,islands[bridge].d-q.z)-islands[zone].h:floorAt(x,z,zone)+s.storyY;
+      o.position.set(x,h+.28+.08*Math.sin(j+clock.elapsedTime*4),z);
+      o.visible=true;
+    });
   }
   let avatarKey = '';
   function outfit() {
-    const v = get().avatar;
-    if (avatarKey === JSON.stringify(v)) return;
-    avatarKey = JSON.stringify(v);
+    const v=get().avatar,earned=get().flow.rewards.length>=4;
+    const styleKey=JSON.stringify(v)+earned;
+    if(avatarKey===styleKey)return;
+    avatarKey=styleKey;
     player?.dispose();
     player=explorer(v);
     model.add(player.root);
@@ -605,11 +648,14 @@ export function world(
       sleeve.rotation.z = k * 0.37;
       art(sleeve,'Sleeve',0,0,0,1,style.top);
       art(sleeve,'Cuff');
+      if(earned){
+        cyl(sleeve,gold,0,-.045,0,.099,.039);
+        orb(sleeve,'#ff5425',0,-.045,.098,.024);
+      }
       art(sleeve,'Hand',0,0,0,1,style.skin).scale.x=k;
     }
   }
-  let falling = 0,
-    props: Spot[] = [],
+  let props: Spot[] = [],
     focus = new T.Vector3(),
     eye = new T.Vector3(),
     look = new T.Vector3(),
@@ -620,64 +666,68 @@ export function world(
     reach = 0;
   const pack = group(hero, 0, 1.05, -0.75),
     flights: { g: G; start: T.Vector3; age: number }[] = [];
-  const stands=group(scene);
-  const items = new Map<number, G>(),
-    keys = new Set<string>(),
+  const displays=shorelines.slice(0,5).map(land=>{
+    const root=group(land);
+    return {root,stands:group(root),items:new Map<number,G>(),signature:''};
+  });
+  const keys = new Set<string>(),
     clock = new T.Clock();
+  let scale=1, elapsed=0, frames=0, fastWindows=0;
+  function resolution(){
+    const quality=get().settings.quality;
+    const cap=Math.sqrt((quality?2304000:1105920)/(innerWidth*innerHeight));
+    return Math.min(devicePixelRatio,quality?1.5:.85,cap)*scale;
+  }
+  function adapt(dt:number){
+    if(document.hidden||dt>.25){elapsed=frames=fastWindows=0;return}
+    elapsed+=dt;
+    frames++;
+    if(elapsed<1.5)return;
+    const fps=frames/elapsed;
+    elapsed=frames=0;
+    fastWindows=fps>56?fastWindows+1:0;
+    // Recover slowly so a marginal GPU does not resize every few seconds.
+    const next=fps<43?Math.max(.65,scale-.175):fastWindows>=4?Math.min(1,scale+.175):scale;
+    if(next===scale)return;
+    fastWindows=0;
+    scale=next;
+    renderer.setPixelRatio(resolution());
+  }
   function resize() {
-    sea.configure(zone,get().settings.quality);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, get().settings.quality ? 1.5 : 0.85));
+    pools.forEach((pool,i)=>pool.configure(i+1,zone===i+1&&get().settings.quality));
+    renderer.setPixelRatio(resolution());
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
+  let workshopSave:Save|undefined;
   function rebuild() {
     const s = get();
     outfit();
     const area=region(s);
+    crossings.visible=paths.visible=woven(s);
     if(resident!==s||zone!==area){
+      if(resident!==s)clearLanding(s);
       for(const f of flights)scene.remove(f.g);
       flights.length=0;
-      for(const item of items.values())scene.remove(item);
-      items.clear();
+
+      if(resident&&resident!==s){crowd=wanderers(()=>woven(get()),region(get()));tracked=-1}
       resident=s;
-      if(s.library){
-        activity='roam';path=[];Object.assign(actor,crew,{name:'Merlin',x:5,z:6,y:0});
-      }else{
-        if(!maps.has(area))maps.set(area,navigation(area));
-        nav=maps.get(area)!;
-        activity=s.met[area]?'inside':'roam';
-        path=[];
-        Object.assign(actor,s.meadow?pippa:s.water?walter:s.side?fox:crew,activity==='inside'?nav.inside:nav.destination(s));
-      }
     }
-    if (zone !== area) {
+    if(zone!==area){
       zone=area;
-      npc?.dispose();
-      npc=guideFor(zone);
-      guide.add(npc.root);
-      doorPanel=terrains[zone]?.door??terrains[0].door;
-      guide.visible=!s.library;
-      if(s.meadow&&!girls.length)girls=flowerGirls(residents);
-
-      guide.position.set(actor.x, 0, actor.z);
-      if(s.library)attend=keeper(guide,actor,npc);
-
       const a=islands[zone];
       cosmos.rotation.y=-a.yaw;
       cosmos.position.set(0,-a.h,a.d);
-      cullGarden=terrains[zone]?.cull;
-      terrains.forEach(({details},i)=>details.forEach(({o,full})=>{
-        o.visible=zone===i||!/Grass|Twig|Bells|Shrub|Toadstools|Lotus/.test(o.name);
+      terrains.forEach(({landcover},i)=>landcover.children.forEach(o=>{
         o.castShadow=zone===i;o.receiveShadow=true;
-        (o as T.InstancedMesh).count=full;
       }));
       dust.visible=zone!==0;
       scene.fog=new T.Fog('#796baa',88,330);
       const uniforms=sky.material.uniforms;
       uniforms.high.value.setRGB(.055,.058,.24);
       uniforms.low.value.setRGB(.27,.204,.48);
-      sun.intensity=s.library?1.66:2.32;
+      sun.intensity=s.library?1.22:2.32;
       resize();
     }
     pack.clear();
@@ -687,61 +737,70 @@ export function world(
       part.scale.setScalar(0.43);
       pickup(part, stack[stack.length - 1], s.side,s.meadow?'benchItem':s.water?'tile':stack===s.drops?'drop':undefined);
     }
-    base.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
-    base.clear();
-    rotor.clear();
-    trails[3].visible=bookOpen(s);
-    trails[2].visible=bloomOpen(s);
-    trails[0].visible=s.installed.length===25;
-    trails[1].visible=powered(s);
-    rotor.scale.setScalar(zone===0?.5:1);
-    rotor.position.set(0,s.side?2.16:1.24,s.side?.21:.105);
-    if(s.library)rotor.clear();
-    else if(s.meadow)flowerTable(base,s);
-    else if(s.water)tideTable(base);
-    else if (!s.side) {
-      const centre=group(base);
-      centre.scale.setScalar(.5);
-      build(centre,s,rotor);
-    }
-    else forestLoom(group(base), s, rotor);
-    gates.forEach(update=>update(s));
-    bake(base);
-    base.traverse(o=>{o.castShadow=true;o.receiveShadow=true});
+    // Keep every island's workshop in place. Only the local one changes during play.
+    terrains.forEach(({base,rotor},i)=>{
+      if(i!==area&&base.children.length&&workshopSave===s)return;
+      base.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
+      base.clear();
+      rotor.clear();
+      rotor.scale.setScalar(i===0?.5:1);
+      rotor.position.set(0,i===1?2.16:1.24,i===1?.21:.105);
+      if(i===3)flowerTable(base,s);
+      else if(i===2)tideTable(base);
+      else if(i===1)forestLoom(group(base),s,rotor);
+      else if(!woven(s)){
+        const centre=group(base);
+        centre.scale.setScalar(.5);
+        build(centre,s,rotor);
+      }
+      bake(base);
+      base.traverse(o=>{o.castShadow=true;o.receiveShadow=true});
+    });
+    workshopSave=s;
+
     renderer.shadowMap.needsUpdate = true;
     props = spots(s);
-    for (const [id, g] of items)
-      if (!props.some(v=>isPickup(v)&&v.id===id&&g.userData.kind===v.kind&&distance(g.position,v)<.001)) {
-        if (s.settings.motion && !falling) {
-          const p = g.children[0];
-          scene.attach(p);
-          flights.push({ g: p, start: p.position.clone(), age: 0 });
+    // Each island owns its pickups, even while the player is still across the bridge.
+    displays.forEach((display,i)=>{
+      const {root,stands,items}=display;
+      const props=spots({...s,outer:0,side:i===1,water:i===2,meadow:i===3,library:i===4}).filter(isPickup);
+      const signature=JSON.stringify(props);
+      if(display.signature===signature)return;
+      const animate=display.signature!==''&&i===area&&s.settings.motion;
+      display.signature=signature;
+      for (const [id, g] of items)
+        if (!props.some(v=>isPickup(v)&&v.id===id&&g.userData.kind===v.kind&&distance(g.position,v)<.001)) {
+          if (animate) {
+            const p = g.children[0];
+            scene.attach(p);
+            flights.push({ g: p, start: p.position.clone(), age: 0 });
+          }
+          root.remove(g);
+          items.delete(id);
         }
-        scene.remove(g);
-        items.delete(id);
+      for (const p of props)
+        if (isPickup(p) && !items.has(p.id)) {
+          const pad = group(root,p.x,p.y??elevation(p.x,p.z,i),p.z),
+            part = group(pad, 0, 1, 0);
+          pickup(part, p.id, i===1,p.kind);
+          if(p.kind==='tile'||p.kind==='block')part.scale.setScalar(.75);
+          pad.userData.kind=p.kind;
+          items.set(p.id, pad);
+        }
+      stands.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
+      stands.clear();
+      for(const pad of items.values()){
+        const {x,y,z}=pad.position;
+        art(stands,'Plinth',x,y,z);
+        contact(stands,x,y+(i===2?.028:0),z,.937);
+        art(stands,'Glimmer',x,y+(pad.userData.kind==='drop'?2.12:1.84),z);
       }
-    for (const p of props)
-      if (isPickup(p) && !items.has(p.id)) {
-        const pad = group(scene,p.x,p.y??elevation(p.x,p.z,zone),p.z),
-          part = group(pad, 0, 1, 0);
-        pickup(part, p.id, s.side,p.kind);
-        if(p.kind==='tile'||p.kind==='block')part.scale.setScalar(.75);
-        pad.userData.kind=p.kind;
-        items.set(p.id, pad);
-      }
-    stands.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
-    stands.clear();
-    for(const pad of items.values()){
-      const {x,y,z}=pad.position;
-      art(stands,'Plinth',x,y,z);
-      contact(stands,x,y+(s.water?.028:0),z,.937);
-      art(stands,'Glimmer',x,y+(pad.userData.kind==='drop'?2.12:1.84),z);
-    }
-    bake(stands);
-    for(const child of stands.children)child.castShadow=child.name==='Plinth';
+      bake(stands);
+      for(const child of stands.children)child.castShadow=child.name==='Plinth';
+    });
 
     if(import.meta.env.DEV&&location.search==='?survey')
-      canvas.dataset.pickups=JSON.stringify([...items.values()].map(g=>g.userData.kind));
+      canvas.dataset.pickups=JSON.stringify(Array.from(displays[area]?.items.values()??[],g=>g.userData.kind));
     previous = '';
     near(undefined);
     reach = 0.47;
@@ -760,51 +819,34 @@ export function world(
   window.addEventListener('blur', () => keys.clear());
   window.addEventListener('resize', resize);
   document.addEventListener('mousemove', (e) => {
-    if (mode() !== 'play' || falling || !document.hasFocus()) return;
+    if (mode() !== 'play' || !document.hasFocus()) return;
     get().yaw -= e.movementX * 0.000035 * get().settings.sensitivity;
     pitch = T.MathUtils.clamp(pitch + e.movementY * 0.000035 * get().settings.sensitivity, -1.35, 1.35);
   });
+  let overlay:((r:T.WebGLRenderer,dt:number)=>void)|undefined;
   function frame() {
-    const dt = Math.min(0.09, clock.getDelta()),
+    const delta=clock.getDelta();
+    const dt = Math.min(0.09, delta),
       s = get(),
       m = mode(),
       t = s.settings.motion ? clock.elapsedTime : 0,
       a = s.yaw;
+    if(m==='memory'&&overlay){keys.clear();overlay(renderer,dt);requestAnimationFrame(frame);return}
+    adapt(delta);
     breeze.value=t;
     flutter(t,(zone===1||zone===3)&&m==='play');
       model.visible = ['custom', 'portrait', 'victory'].includes(m);
-      const previousYaw=guide.rotation.y;
-    if(!s.library)walk(s,dt,m);
-    else{
-      attend(s,dt,m);guide.visible=!model.visible;
-      feet.visible=guide.visible;feet.position.copy(guide.position);feet.position.y+=.04;
-    }
-      if(m==='crew'||m==='welcome')guide.rotation.y=.15;
-      if(guide.visible&&s.settings.motion){
-        const turn=guide.rotation.y-previousYaw;
-        const shortest=Math.atan2(Math.sin(turn),Math.cos(turn));
-        guide.rotation.y=previousYaw+shortest*(1-Math.exp(-9*dt));
-      }
-      feet.rotation.y=guide.rotation.y;
-    residents.visible=s.meadow&&m==='play';
-    if(residents.visible)stroll(girls,nav,s,s.settings.motion?dt:0);
+    walk(s,dt,m);
+    const {guide,actor}=guides[speaker()]??guides[0];
     const regionAtStart=zone;
-    const colliders = s.library?[]:[houses[zone],origin,...(s.side?trees:[])];
-    sea.uniforms.time.value=t;
-    if(sea.falls.visible)sea.falls.update(t);
+    const colliders = s.inBarn?[]:s.outer?outcrops[s.outer]:s.library?[]:[houses[zone],...(zone===0&&woven(s)?[]:[origin]),...(s.side?trees:[])];
+    for(const pool of pools){
+      pool.uniforms.time.value=t;
+      pool.falls.update(t);
+    }
     let dx = 0,
       dz = 0;
-    if (falling) {
-      falling += dt;
-      keys.clear();
-      if (falling > 1.16) {
-        const lost = fall(s);
-        rebuild();
-        reset();
-        falling = 0;
-        onFall(lost);
-      }
-    } else if (m === 'play') {
+    if (m === 'play') {
       const f = +keys.has('KeyS') - +keys.has('KeyW'),
         q = +keys.has('KeyD') - +keys.has('KeyA');
       dx = q * Math.cos(a) + f * Math.sin(a);
@@ -815,7 +857,13 @@ export function world(
         const n=Math.ceil(speed*Math.hypot(dx,dz)/.105);
         for(let j=0;j<n;j++){
           const x=s.x+dx*speed/n,z=s.z+dz*speed/n;
-          if(s.library&&!s.span){
+          if(s.outer===7&&!s.span){
+            if(ember.canWalk(x,s.z))s.x=x;
+            if(ember.canWalk(s.x,z))s.z=z
+          }else if(s.outer===6&&!s.span){
+            if(canStand(x,s.z,s.inBarn))s.x=x;
+            if(canStand(s.x,z,s.inBarn))s.z=z
+          }else if(s.library&&!s.span){
             for(const [u,v] of [[x,z],[x,s.z],[s.x,z]]){
               const y=storyFloor(u,v,s.storyY);
               if(y!==null){s.x=u;s.z=v;s.storyY=y;break}
@@ -832,52 +880,47 @@ export function world(
           }
         }
         phase += dt * 9;
-        if (zone===0&&pitAt(s, s.side, -0.18)) {
-          falling = 0.01;
-          near(undefined);
-          sound(0, 0, 'miss');
-        }
       }
-      const p = falling
-        ? undefined
-        : [...props,...(activity==='roam'||activity==='visit'?[actor]:[])]
-             .filter(p=>!s.span&&(!s.library||Math.abs(s.storyY-(p.y??0))<1))
-            .filter(p=>p.kind!=='door'||activity!=='visit')
-            .filter((p) => distance(s, p) < (p.kind === 'machine' || p.kind === 'gate'||p.kind==='tideGate'||p.kind==='flowerGate'||p.kind==='bookGate' ? 3.4 : p.kind==='door'?2.9:2.25))
+      const neighbors=s.inBarn?[]:guides.map(g=>g.actor);
+      const p = [...props,...neighbors]
+             .filter(p=>(!s.span||p.kind==='crew')&&(!s.library||Math.abs(s.storyY-(p.y??0))<1))
+            .filter((p) => distance(s, p) < (p.kind==='crew'&&(p.id===5||p.id===6)?2.78:p.kind==='ranchDoor'?2.31:p.kind==='cards'?1.86:s.inBarn?3.13:zone===7&&p.kind==='machine'?5.31:s.library&&p.kind==='machine'?4.8:p.kind === 'machine' || p.kind === 'gate'||p.kind==='tideGate'||p.kind==='flowerGate'||p.kind==='bookGate' ? 3.4 : p.kind==='door'?2.9:2.25))
             .sort((u,v)=>distance(s,u)-distance(s,v))[0];
       const id = p ? p.kind + p.id : '';
       if (previous !== id) {
         previous = id;
         near(p);
       }
-      if(s.water && phase-steps>3)sea.uniforms.stepAt.value.set(s.x,s.z,t);
-      sound(s.water?.57:.25, Math.sin(a), phase - steps > 3 ? s.water?'splash':'step' : '');
+      if(s.water && phase-steps>3)pools[1].uniforms.stepAt.value.set(s.x,s.z,t);
+      sound(s.water?.57:s.inBarn?.02:zone===6?.24+.118*Math.sin(clock.elapsedTime*.725):.25, Math.sin(a), phase - steps > 3 ? s.water?'splash':'step' : '');
       if (phase - steps > 3) steps = phase;
     } else keys.clear();
     let bob = dx || dz ? Math.sin(phase) : 0;
     reach = Math.max(0, reach - dt);
-    const y=s.span?deckY(s):s.library?s.storyY:elevation(s.x,s.z,zone);
+    const y=s.span?deckY(s):s.library?s.storyY:s.inBarn?0:floorAt(s.x,s.z,zone);
     hero.position.set(s.x,y+Math.abs(bob)*.119,s.z);
     hero.visible = false;
-    hands.visible = m === 'play';
+    animateCloud(t);
+    const preview=model.visible;
+    model.position.set(0,elevation(0,11,zone),11);
+    model.rotation.y=-.032+.12*Math.sin(t*.64);
+    if(preview)player?.update(dt,s.settings.motion,false,m==='victory'||m==='portrait');
+    hands.visible=m==='play';
     hands.position.y = 0.018 * bob + reach * 0.17;
-    if(model.visible)player?.update(dt,s.settings.motion,false,m==='victory'||m==='portrait');
-    model.rotation.y = -0.032 + 0.12 * Math.sin(t * 0.64);
     dust.rotation.y = t * 0.018;
     dust.position.y = 0.35 * Math.sin(t * 0.6);
     animateHall(t,s.library);
 
-    rotor.rotation.z = t * (s.installed.length === 25 ? 1.19 : 0.11);
-    items.forEach((g, j) => {
+    for(const {rotor} of terrains)rotor.rotation.z = t * (s.installed.length === 25 ? 1.19 : 0.11);
+    displays[zone]?.items.forEach((g, j) => {
       g.children[0].position.y = 1 + 0.09 * Math.sin(t * 2 + j);
-      g.children[0].rotation.y = s.library?Math.atan2(s.x-g.position.x,s.z-g.position.z):0.63 * Math.sin(t * 1.65 + j);
+      g.children[0].rotation.y = zone===4&&s.library?Math.atan2(s.x-g.position.x,s.z-g.position.z):0.63 * Math.sin(t * 1.65 + j);
       g.children[0].rotation.z = 0.095 * Math.cos(t * 2 + j);
     });
-    const preview = model.visible;
-    model.position.y=elevation(0,11,zone);
+
     portraits.visible=preview;
     portraits.position.y=model.position.y+.061;
-    const fp = !(m==='welcome'&&guide.visible)&&!preview && !['title', 'machine', 'puzzle', 'gate','flowerGate','bookGate','lectern','search','petals','bench','tideGate','tide', 'crew', 'confirm'].includes(m);
+    const fp = m!=='symphony'&&!(m==='welcome'&&guide.visible)&&!preview && !['title', 'machine', 'puzzle', 'gate','flowerGate','bookGate','lectern','search','petals','bench','tideGate','tide', 'crew', 'confirm'].includes(m);
     if (preview) {
       eye.set(0, 1.54, 14.68);
       focus.set(1.38, 1.22, 11);
@@ -889,7 +932,7 @@ export function world(
       focus.y += 1.24;
       focus.x = 1.65 + guide.position.x;
     } else if(m==='lectern'||m==='search'){
-      eye.set(1.3,3.54,7.36);focus.set(2.42,2,0);
+      eye.set(entranceBook.x+1.3,3.54,entranceBook.z+6.6);focus.set(entranceBook.x+2.42,1.55,entranceBook.z);
     } else if(m==='bench'||m==='petals'){
       eye.set(4.24,2.98,5.48);
       focus.set(1.86,1.54,-1.45);
@@ -898,28 +941,60 @@ export function world(
       focus.set(2.73, 1.93, 0);
       if(zone===0){eye.multiplyScalar(.5);focus.multiplyScalar(.5)}
     } else {
-      eye.set(s.x, y+1.74 - Math.min(3.12, falling * falling * 5) + (s.settings.motion ? 0.036 * bob : 0), s.z);
+      eye.set(s.x, y+1.74 + (s.settings.motion ? 0.036 * bob : 0), s.z);
       focus.set(
         s.x - Math.sin(s.yaw) * Math.cos(pitch),
         eye.y - Math.sin(pitch),
         s.z - Math.cos(s.yaw) * Math.cos(pitch),
       );
     }
-    const vista=m==='title'||m==='confirm'||m==='sky';
-    if(vista){
+    if(m==='practice'){
+      const site=props.reduce((best,p)=>distance(s,p)<distance(s,best)?p:best);
+      eye.set(site.x+1.2,3.54,site.z+5.25);
+      focus.set(site.x+2.18,1.3,site.z);
+    }else if(m==='symphony'){eye.set(2.7,5.2,9);focus.set(3.64,1.9,0)}
+    const panorama=m==='panorama',peak=m==='peak';
+    if(!peak)peakView=0;
+    const vista=panorama||m==='title'||m==='confirm'||m==='sky';
+    animateMesa(s,t,vista||preview);
+    const daylight=zone===6&&!vista;
+    sky.material.uniforms.daylight.value=daylight;
+    const twilight=zone===7&&!vista;
+    sky.material.uniforms.twilight.value=twilight;
+    stars.visible=!daylight&&!twilight;
+    const flowCamera=ember.update(s,t,dt,twilight,m==='flow'?flow?.(dt):undefined);
+
+    sun.color.set(twilight?'#ffba85':daylight?'#ffe1b3':'#ffe3bc');
+    if(zone===7)sun.intensity=twilight?2.45:2.32;
+    if(zone===6)sun.intensity=s.inBarn?1.12:2.44;
+    if(peak){
+      if(peakView===0){eye.set(2.8,17.4,64);focus.set(0,.1,0)}
+      else if(peakView===1){eye.set(9,53,24);focus.set(0,0,0)}
+      else {eye.set(33,-26,49);focus.set(0,-3,0)}
+    }else if(panorama){
+      eye.set(4,30,104);focus.set(0,2.85,1);
+    }else if(vista){
       const a=islands[zone];
-      const offset=m==='sky'?0:64,dist=m==='sky'?Math.max(290,376/camera.aspect):Math.max(295,553/camera.aspect);
+      const offset=m==='sky'?0:64,dist=m==='sky'?Math.max(398,486/camera.aspect):Math.max(395,672/camera.aspect);
       focus.set(-offset,0,6);eye.set(-offset,dist*.655,dist*.756+6);
       for(const v of [eye,focus]){v.applyAxisAngle(new T.Vector3(0,1,0),-a.yaw);v.z+=a.d;v.y-=a.h}
     }
-    (scene.fog as T.Fog).near=vista?570:88;(scene.fog as T.Fog).far=vista?790:330;
-    const fov = vista ? 49 : fp ? 72 : 49;
-    if (camera.fov !== fov) {
+    const viewDistance=eye.distanceTo(focus);
+    (scene.fog as T.Fog).color.set(twilight?'#9c3641':'#796baa');
+    (scene.fog as T.Fog).near=vista?viewDistance+190:twilight?40:88;
+    (scene.fog as T.Fog).far=vista?viewDistance+410:twilight?106:380;
+    if(peak){
+      (scene.fog as T.Fog).near=67;(scene.fog as T.Fog).far=129
+    }
+    const fov = peak?Math.max([36,57,49][peakView],2*Math.atan(.513/camera.aspect)*180/Math.PI):panorama?Math.max(21,2*Math.atan(.342/camera.aspect)*180/Math.PI):vista ? 49 : fp ? 72 : 49;
+    const farPlane=vista?Math.max(850,viewDistance+300):850;
+    if (camera.fov !== fov||camera.far!==farPlane) {
+      camera.far=farPlane;
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    stands.visible = !vista && !preview && m!=='welcome' && m !== 'crew' && !['machine', 'gate','flowerGate','bookGate','lectern','search','petals','bench','tideGate', 'puzzle'].includes(m);
-    for (const g of items.values())g.visible=stands.visible;
+    const showSupplies = !vista && !preview && m!=='welcome' && m !== 'crew' && !['machine', 'gate','flowerGate','bookGate','lectern','search','petals','bench','tideGate', 'puzzle'].includes(m);
+    displays.forEach((display,i)=>display.root.visible=showSupplies&&i===zone);
     for (const f of [...flights]) {
       f.age += dt;
       const u = Math.min(1, f.age / 0.46);
@@ -936,30 +1011,54 @@ export function world(
     camera.position.lerp(eye, ease);
     look.lerp(focus, ease);
     camera.lookAt(look);
+    sky.material.uniforms.space.value=!panorama;
     sky.material.uniforms.time.value=t;
     sky.position.copy(camera.position);stars.position.copy(camera.position);
-    if(import.meta.env.DEV && location.search==='?survey') {canvas.dataset.pose=JSON.stringify([s.x,s.z,s.yaw]);canvas.dataset.guide=JSON.stringify([actor.x,actor.z,activity]);}
-    const pos=localToMoon(zone,s);
-    terrains.forEach(({door,landcover,far},i)=>{
-      const close=!vista&&distance(pos,shorelines[i].position)<68;
-      door.visible=landcover.visible=close;far.visible=!close;
+    if(import.meta.env.DEV && location.search==='?survey') {canvas.dataset.view=hands.visible?'hands':model.visible?'portrait':'other';canvas.dataset.pose=JSON.stringify([s.x,s.z,s.yaw]);canvas.dataset.crowd=JSON.stringify(crowd.visitors.map(v=>v.marker));canvas.dataset.guide=JSON.stringify([actor.x,actor.z,"roam"]);}
+    const overview=vista&&!panorama;
+    camera.updateMatrixWorld();
+    ember.clouds(twilight,camera);
+    const viewer=localToMoon(zone,camera.position);
+    const nearby=(i:number)=>!overview&&(zone===i||distance(viewer,centers[i])<65);
+    detail.forEach((set,i)=>set(nearby(i)));
+    if(crossings.visible)bridgeDetail.forEach((set,i)=>set(!overview&&(s.span===i+1||zone===i+1)));
+    terrains.forEach(({door,landcover,far,cull,base,rotor},i)=>{
+      const near=nearby(i);
+      door.visible=landcover.visible=base.visible=rotor.visible=near;
+      far.visible=!near;
+      if(near)cull(camera,renderer.shadowMap.needsUpdate);
+      const pool=pools[i-1];
+      if(pool)pool.reflection.visible=pool.falls.visible=near;
     });
-    cullGarden?.(camera,renderer.shadowMap.needsUpdate,s.settings.quality);
-    bounce.intensity=(s.library?2.16:1.74)-illuminate(zone,s.settings.quality,sea.uniforms.quality);
-    renderer.render(scene, camera);
+    const sea=pools[zone-1]??pools[1];
+    bounce.intensity=(s.inBarn&&!vista?1.31:s.library?1.36:1.74)-illuminate(zone,s.settings.quality,sea.uniforms.quality);
+    if(twilight)bounce.intensity+=.48;
+    renderer.render(scene, flowCamera??camera);
 
-    if(import.meta.env.DEV && location.search==='?survey') canvas.dataset.draw=JSON.stringify(renderer.info.render);
+    if(import.meta.env.DEV && location.search==='?survey'){
+      canvas.dataset.supplies=JSON.stringify(displays.map(d=>d.items.size));
+      canvas.dataset.draw=JSON.stringify(renderer.info.render);
+      canvas.dataset.islands=terrains.map(({landcover,door,base,far},i)=>{
+        const full=landcover.visible&&door.visible&&base.visible&&(base.children.length>0||i===0&&woven(s));
+        return full&&!far.visible?'full':far.visible&&!landcover.visible?'overview':'mixed';
+      }).join(',');
+    }
     requestAnimationFrame(frame);
   }
   rebuild();
   reset();
   frame();
   return {
+    greetDragon:ember.greet,
+    peakView:(index:number)=>{peakView=index},
+    flow:(cb?:typeof flow)=>{flow=cb},
+    overlay:(draw?:typeof overlay)=>{overlay=draw},
     rebuild,
     outfit,
     resize,
-    goHome, knock,
-    falling: () => !!falling,
+    markers:()=>crowd.visitors.slice(0,names.length).map(v=>v.marker),
+    track:(id:number)=>{tracked=id},
+    tracking:()=>tracked,
     reset,
   };
 }

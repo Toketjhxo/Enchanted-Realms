@@ -1,6 +1,7 @@
 import * as T from 'three';
+import {roundGround,moonSteps} from './terrain';
 import {art} from './atelier';
-import {bookPath,flowerPath,waterPath,forestPath,holes,houses,trees,fields,benchPads,tilePads,groveGate,gardenExit,forestBridge,bookGate,flowerGate,waterGate,pitAt,distance,type Point} from './data';
+import {housePath,islands,bookPath,flowerPath,waterPath,forestPath,houses,trees,fields,benchPads,tilePads,groveGate,gardenExit,forestBridge,bookGate,flowerGate,waterGate,distance,type Point} from './data';
 
 const {sin,cos,hypot,PI,sqrt}=Math, tau=2*PI;
 const smooth=T.MathUtils.smoothstep;
@@ -26,17 +27,15 @@ function pond(x:number,z:number,zone:number){
   return Math.min(pool,brook);
 }
 const roots=trees.filter(t=>pond(t.x,t.z,1)<6);
-const paving=[bookPath,flowerPath,waterPath,forestPath].flat();
+const paving=islands.slice(1).flatMap(a=>housePath(a.i));
 function onTrail(x:number,z:number,r:number){
   return paving.some(p=>(p.x-x)**2+(p.z-z)**2<r*r);
 }
 // All navigation and distance checks remain in XZ. Flatten landmarks and construction routes.
 export function elevation(x:number,z:number,zone:number){
-  if(zone===2||zone===4)return 0;
+  if(zone===2||zone>=4)return 0;
   const r=hypot(x,z);
-  if(r>31.8)return 0;
-  if(zone===0)return smooth(r,31.9,42)*(2.7+1.5*sin(x*.45)*cos(z*.56))
-    *smooth(hypot(Math.abs(x)-21,z+31),3.49,6.6)*smooth(hypot(x-1,z+35),2.87,5.63);
+  if(zone===0||r>=31.8)return 0;
   const q=houses[zone],gate=zone===1?groveGate:gardenExit;
   const blend=smooth(r,3.8,9)*smooth(hypot(x-q.x,z-q.z),4.3,9)*smooth(hypot(x-gate.x,z-gate.z),2,7);
   const d=pond(x,z,zone);
@@ -46,7 +45,7 @@ export function elevation(x:number,z:number,zone:number){
     island=Math.max(island,1-smooth(hypot(t.x-x,t.z-z),.681,1.719));
   }
   const hill=.36+.31*sin(.32*x+.7*cos(.26*z))+.26*cos(.36*z-.3*sin(x))+.11*sin(.63*z+.51*x);
-  return blend*(Math.max(.035,hill)*bank+(.33*island-.201)*(1-bank))+smooth(r,31,42)*(4.31+2.18*cos(x*.5+sin(z))+.71*sin(z*.73));
+  return (1-smooth(r,29,31.8))*blend*(Math.max(.035,hill)*bank+(.33*island-.201)*(1-bank));
 }
 
 function turf(lunar:boolean){
@@ -74,8 +73,17 @@ function turf(lunar:boolean){
 }
 export function ground(zone:number){
   const moon=zone===0;
-  const steps=moon?336:240;
-  const geo=new T.PlaneGeometry(96,96,steps,steps).rotateX(-PI/2);
+  const radius=islands[zone].radius;
+  const geo=roundGround(radius,moon?moonSteps:144);
+  const canopy=new Map<number,typeof trees>();
+  if(zone===1)for(const tree of trees){
+    for(let i=Math.floor((tree.x-2.38)/4);i<=Math.floor((tree.x+2.38)/4);i++)
+      for(let j=Math.floor((tree.z-2.38)/4);j<=Math.floor((tree.z+2.38)/4);j++){
+        const key=i+32*j;
+        if(!canopy.has(key))canopy.set(key,[]);
+        canopy.get(key)!.push(tree);
+      }
+  }
   const pos=geo.attributes.position,colors=[],c=new T.Color();
   const grass=[0x88c8a9,0x89c957,0,0xa7d85c][zone];
   const dry=[0xffd49f,0xecc07a,0,0xffcf85][zone];
@@ -84,20 +92,12 @@ export function ground(zone:number){
     const x=pos.getX(i),z=pos.getZ(i);
     const n=sin(x*.71+sin(.52*z))*cos(.59*z)+.48*cos(1.11*z+.72*x)+.12*sin(2.93*x+2.58*z);
     const path=meadowPath(x,z,zone);
-    let y=elevation(x,z,zone)-.016+n*.019;
+    const y=elevation(x,z,zone)+(-.016+n*.019)*smooth(radius-hypot(x,z),0,1);
     c.set(grass).lerp(mix,.36+.28*n);
     const edge=smooth(path,.77,1.46);
     if(moon){
       const rock=smooth(hypot(x,z)+3*n,4,13);
       c.lerp(new T.Color('#e3b2ac'),rock*.88);
-      for(const h of holes[0]){
-        const d=hypot(x-h.x,z-h.z)/h.r;
-        if(d>1.49)continue;
-        const a=Math.atan2(z-h.z,x-h.x),u=d+.018*sin(a*7)+.013*sin(a*13);
-        const ridge=Math.exp(-((u-1.026)**2)/.024);
-        y+=ridge*.345-Math.max(0,1-(u/.963)**3.8)*3.72;
-        c.lerp(sand,.89*ridge).lerp(mix,1-smooth(u,.68,1.06)).multiplyScalar(.13+.87*smooth(u,.26,.989));
-      }
     }else{
       const d=pond(x,z,zone);
       c.lerp(sand,(1-smooth(d,4.14,5.75))*smooth(-y,-.19,-.038));
@@ -106,21 +106,10 @@ export function ground(zone:number){
     const house=houses[zone];
     const ao=smooth(hypot(x-house.x,z-house.z),1.69,3.54)*smooth(hypot(x,z),moon?.83:1.55,moon?1.83:2.73);
     c.lerp(sand,1-edge).multiplyScalar((.96+.073*n+.024*sin(x*23+z*15))*(.54+.46*ao));
+    const nearby=canopy.get(Math.floor(x/4)+32*Math.floor(z/4));
+    if(nearby)for(const tree of nearby)c.multiplyScalar(.43+.57*smooth(hypot(x-tree.x,z-tree.z),.43,2.38));
     pos.setY(i,y);
     colors.push(c.r,c.g,c.b);
-  }
-  // Bake tree-root shade into the ground, avoiding extra transparent draws.
-  if(zone===1)for(const tree of trees){
-    const u=Math.round((tree.x/96+.5)*steps),v=Math.round((tree.z/96+.5)*steps);
-    for(let i=u-6;i<=u+6;i++)for(let j=v-6;j<=v+6;j++){
-      const n=j*(steps+1)+i;
-      const a=.43+.57*smooth(hypot(pos.getX(n)-tree.x,pos.getZ(n)-tree.z),.43,2.38);
-      for(let k=0;k<3;k++)colors[n*3+k]*=a;
-    }
-  }
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),z=pos.getZ(i),r=hypot(x,z);
-    if(r>32.7)pos.setXYZ(i,x/r*32.7,0,z/r*32.7);
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   geo.computeVertexNormals();
@@ -150,17 +139,11 @@ export function gardens(g:T.Object3D,door:T.Object3D,zone:number){
     }
   }
   if(moon){
-    for(const h of holes[0]){
-      for(let i=0;i<32;i++){
-        const a=tau*i/32,r=h.r*1.129;
-        put(i%7?'Stone1':'Amethyst',h.x+r*sin(a),h.z+r*cos(a),.31+.46*rand(),.148,a);
-      }
-    }
     for(const k of [-1,1]){
       for(let j=0;j<5;j++){
         const x=k*(2.18+.457*j),z=2.83+.285*sin(j*2.39);
-        if(onTrail(x,z,1.201)||pitAt({x,z},false,.44))continue;
-        put(j%3?'Bells'+(j%3):'Amethyst',x,z,.61+.12*j,0,j);
+        if(onTrail(x,z,1.201))continue;
+        put('Bells'+(j%3),x,z,.61+.12*j,0,j);
       }
     }
     // A bordered observatory garden frames the assembly pad.
@@ -192,7 +175,7 @@ export function gardens(g:T.Object3D,door:T.Object3D,zone:number){
       if(distance(home,{x,z})<4.4||tilePads.some(p=>distance(p,{x,z})<1.38))continue;
       put('Stone3',x,z,1,-.035,a).scale.set(1.05,.34,1);
       put('Stone3',x+.019,z,1,.031,a).scale.set(.991,.254,.92);
-      if(j%4===0)put('Amethyst',x,z,.48,.085,a);
+
     }
     put('FirSnow',home.x-2.552,home.z+1.543,.496,.09);
     return;
@@ -228,20 +211,20 @@ export function gardens(g:T.Object3D,door:T.Object3D,zone:number){
     const a=i*2.39996+rand()*.21,r=31.8*sqrt(rand());
     const x=sin(a)*r,z=cos(a)*r,p={x,z};
     if(distance(p,home)<3.17||meadowPath(x,z,zone)<1.279||avoid.some(q=>distance(q,p)<1.8))continue;
-    if(moon?pitAt(p,false,.66):pond(x,z,zone)<4.9)continue;
+    if(!moon&&pond(x,z,zone)<4.9)continue;
     if(pads.some(q=>distance(q,p)<.96)||moon&&onTrail(x,z,1.374))continue;
     const patch=sin(.81*x)+cos(z*1.274)+.62*cos(.83*z+.317*x);
     const h=.463+.635*rand();
     let species='Grass'+(moon?1+(i%2):0);
     if(i%13===1)species='Stone'+(moon?1:0);
-    else if(i%21===2)species=moon?'Amethyst':i%2?'Toadstools':'Twig';
+    else if(i%21===2)species=moon?'Bells3':i%2?'Toadstools':'Twig';
     else if(patch>1.31&&i%4===1)species='Shrub'+(moon?1+i%3%2:0);
     else if(patch>(zone===3?-.245:.92)||i%11===2)species='Bells'+Math.floor(2.49+1.21*sin(.61*x)+1.21*cos(z*.43));
     put(species,x,z,h,-.024,a);
   }
 }
 
-// A single UV-aligned occlusion layer conforms to slopes and crater rims.
+// A single UV-aligned occlusion layer conforms to slopes.
 // Stamped before merging so every plant has its own soft base shadow.
 export function groundShade(group:T.Object3D,floor:ReturnType<typeof ground>){
   if(floor.material.aoMap)return;

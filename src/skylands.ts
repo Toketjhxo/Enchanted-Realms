@@ -1,136 +1,139 @@
 import * as T from 'three';
 import {islands} from './data';
+import {lunarShell} from './terrain';
 import {art} from './atelier';
-import {node,beam,orb,disc,box,cone,rock,crystal,ring,batch,tau,oak,dark,pearl,slate,brass,type Node} from './scenery';
+import {node,beam,orb,disc,box,cone,rock,place,ring,batch,tau,oak,dark,pearl,slate,brass,type Node} from './scenery';
 const {sin,cos}=Math;
 const rand=(n:number)=>.5+.5*cos(n*16.073);
-const lit='+#ffb965',lava='+#ff815b';
-function moon(g:Node){
- const geo=new T.SphereGeometry(37.8,168,88,0,tau,Math.PI/3,Math.PI*2/3);
- const craters=Array.from({length:43},(_,j)=>{
-   const a=j*2.39996,h=.34-1.32*j/43,r=Math.sqrt(1-h*h);
-   return {normal:new T.Vector3(sin(a)*r,h,cos(a)*r),width:.063+.12*cos(j*14)**2};
- });
- const p=geo.attributes.position,colors=[];
- for(let j=0;j<p.count;j++){
-   const u=new T.Vector3().fromBufferAttribute(p,j).normalize();
-   let d=99;
-   for(const c of craters)d=Math.min(d,u.distanceTo(c.normal)/c.width);
-   const v=Math.max(0,1-d*d),lip=Math.exp(-56*(d-1)**2);
-   u.multiplyScalar(37.8+lip*.62-2.52*v);
-   p.setXYZ(j,u.x,u.y-18.96,u.z);
-   const col=new T.Color('#ffe3bf').lerp(new T.Color('#b386a7'),.67*v).multiplyScalar(1+lip*.23);
-   colors.push(col.r,col.g,col.b);
+const lit='+#ffb965';
+// The continuous cliff runs from the turf down to a rounded keel. Its
+// variation is angular and shared by adjacent rings, never per triangle.
+function cliffs(g:Node,r:number,stone:string[]){
+ const profile=[[.01,.986],[.093,.995],[.15,.975],[.22,.92],[.29,.89],[.34,.83],
+   [.46,.77],[.50,.72],[.58,.65],[.63,.55],[.71,.41],[.76,.29],[.785,.16]];
+ const segments=72,points:number[]=[],colors:number[]=[],indices:number[]=[];
+ const c=new T.Color(),light=new T.Color(stone[0]),darkStone=new T.Color(stone[2]);
+ for(const [k,[depth,width]] of profile.entries()){
+   for(let j=0;j<segments;j++){
+     const a=tau*j/segments;
+     const swell=.035*sin(a*5)+.043*sin(3*a+.86)+.023*sin(9*a-.3)+.014*cos(17*a);
+     const d=r*width*(1+swell*Math.min(1,depth*3.1));
+     const y=-.54-r*depth*(1+.045*cos(6*a)+.038*sin(3*a));
+     points.push(d*sin(a),y,d*cos(a));
+     c.set(stone[1]).lerp(light,.41+.34*cos(3*a)+.17*sin(a*12))
+       .lerp(darkStone,.13+.12*sin(7*a+k)).multiplyScalar((1-.36*depth)*(k%3===0?.85:1));
+     colors.push(c.r,c.g,c.b);
+     const i=k*segments+j,next=k*segments+(j+1)%segments;
+     if(k)indices.push(i,next,i-segments,next,next-segments,i-segments);
+   }
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
- g.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.91})));
+ const bottom=points.length/3;
+ points.push(0,-.8*r-.54,0);colors.push(c.r,c.g,c.b);
+ for(let j=0;j<segments;j++)indices.push(bottom,bottom-segments+(j+1)%segments,bottom-segments+j);
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.setIndex(indices);geo.computeVertexNormals();
+ g.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.96})));
 }
+
+const boulder=new T.IcosahedronGeometry(1,1);
+const coarseGem=new T.LatheGeometry([[0,0],[.73,0],[1,.19],[.94,.76],[.7,.94],[.43,1],[0,1]].map(([r,y])=>new T.Vector2(r,y)),8).toNonIndexed();
+coarseGem.computeVertexNormals();
+function geode(g:Node,color:string,x:number,z:number,r:number,h:number){
+ place(g,boulder,slate,x,.22,z,r*1.21,.69,r*1.21);
+ place(g,coarseGem,color,x,.38,z,r,h,r).rotation.y=x;
+}
+
 export function roots(parent:Node,i:number){
- if(i===0){moon(parent);return}
- const {radius:r,color}=islands[i],g=node(parent,0,0,0,'root.'+i);
- const ice=i===2,fire=i===7;
- const stone=ice?['#a4bdef','#7197cd','#9edff5']:fire?['#754156','#563a51','#834c55']:['#907392','#a685a3','#705f86'];
- const turf=['','#83ac79','#65c6ea','#adc776','#86b383','#ecb9d1','#f5bd88','#873e47','#705183','#82dcec','#9282d5','#b89597'][i];
- disc(g,turf,0,-.8,0,r,1.35);
- const shell=new T.CylinderGeometry(r*.995,r*.17,r*.74,30,4);
- const p=shell.attributes.position;
- for(let j=0;j<p.count;j++){
-   const x=p.getX(j),z=p.getZ(j),y=p.getY(j);
-   const f=1+.09*sin(x*2+z+y);
-   p.setXYZ(j,x*f,y,z*f);
- }
- shell.computeVertexNormals();g.add(new T.Mesh(shell,new T.MeshStandardMaterial({color:stone[1],flatShading:true})));
- g.children.at(-1)!.position.y=-r*.37-1.19;
- for(let j=0;j<42;j++){
-   const a=tau*j/42,x=sin(a),z=cos(a),v=.5+.5*cos(j*1.35);
-   rock(g,stone[j%3],x*r*.899,-r*.143,z*r*.899,r*.146,r*(.105+.034*v),r*.156);
-   rock(g,stone[(j+1)%3],x*r*.61,-r*.365,z*r*.61,r*.184,r*(.21+.135*v),r*.183);
-   if(i===4||ice||j%7===0){
-     crystal(g,i===4?(j%2?'+#bc70ff':'+#65cffb'):fire?lava:color,x*r*.85,-r*(.2+.08*v),z*r*.85,r*.064,r*(.16+.135*v)).rotation.z=x*.26;
+ const {radius:r}=islands[i];
+ if(i===7)return;
+ if(i===0){parent.add(lunarShell(r));return}
+ const g=node(parent,0,0,0,'root.'+i);
+ const ice=i===2;
+ const stone=i===6?['#c46846','#df8550','#ec9e56']:ice?['#a4bdef','#7197cd','#9edff5']:['#907392','#a685a3','#705f86'];
+ const turf=['','#83ac79','#65c6ea','#adc776','#86b383','#93c786','#f4bb66','#873e47','#705183','#82dcec','#9282d5','#b89597'][i];
+ // A continuous vertical rim seals the top without covering the stream beds.
+ const meadow=i===1||i===3;
+ const top=i===4?-.12:0;
+ const depth=1.48;
+ place(g,new T.CylinderGeometry(r,r,depth,meadow?576:ice?256:128,1,meadow||ice),turf,0,top-depth/2,0,1,1,1);
+ if(meadow||ice)place(g,new T.CircleGeometry(r,128).rotateX(-Math.PI/2),turf,0,-.48,0,1,1,1);
+ cliffs(g,r,stone);
+ for(let j=0;j<38;j++){
+   const a=tau*j/38,x=sin(a),z=cos(a),v=rand(j+13);
+   const size=r*(.074+.059*v);
+   place(g,boulder,stone[j%3],x*r*.934,-r*.146,z*r*.934,size,size*.89,size);
+   if(j%3!==1){
+     const d=r*(.62+.115*v);
+     place(g,boulder,stone[(j+1)%3],x*d,-r*(.46-.092*v),z*d,r*.143,r*.174,r*.135);
    }
-   if((i===4||i===3||i===1)&&Math.abs(a-Math.PI)>.2){
-     rock(g,'#558366',x*r*.997,-.94,z*r*.997,1.65,1.14,1.73);
-     for(let q=1;q<=4;q++)rock(g,q%2?'#659565':'#5f805c',x*(r+.18*q),-.85-q*.87*v,z*(r+.18*q),.79-q*.11,1.15,.85-q*.099);
+   if((i===4||meadow)&&!(z>0&&Math.abs(x*r)<4)){
+     orb(g,'#558366',x*r*.991,-.73,z*r*.991,1.56,.84,1.53);
+     for(let q=1;q<=4;q++)orb(g,q%2?'#659565':'#5f805c',x*(r+.18*q),-.85-q*.87*v,z*(r+.18*q),.79-q*.11,.86,.85-q*.099);
    }
  }
- rock(g,stone[2],0,-r*.65,0,r*.39,r*.27,r*.39);
- if(i===2){
+ if(ice){
    for(let j=0;j<18;j++){
      const a=j*tau/18+.07;if(cos(a)>.95)continue;
-     rock(g,'#e1f3ff',sin(a)*30,-.34,cos(a)*30,3.8,1.3,3.62);
+     orb(g,'#e1f3ff',sin(a)*30,-.34,cos(a)*30,3.8,1.3,3.62);
      if(j%2)art(g,'FirSnow',sin(a)*30,.22,cos(a)*30,1.3);
    }
  }
- if(i>4)future(g,i,r);
+ if(i>6)future(g,i);
  batch(g);
 }
-function future(g:Node,i:number,r:number){
- const group=node(g);group.rotation.y=-islands[i].yaw;
- 
- for(let j=0;j<22;j++){
-   const a=j*tau/22,x=sin(a)*(r-2),z=cos(a)*(r-2);
-   if(i===5)orb(group,j%2?'#fff1ef':'#ffc4df',x,1,z,3.55,2+rand(j)*2,3.55);
-   if(i===8&&z<6)art(group,'Fir',x,0,z,1.12+rand(j),'#ad78d4');
-   if(i===10){
-     crystal(group,j%3?'+#af91ff':'+#78deff',x,3,z,2.4,(3+rand(j)*8)*(z>5?.52:1));
-     rock(group,slate,x,.41,z,2,1.4,2);
-   }
-   if(i===7){
-     const peak=node(group);peak.rotation.y=a;
-     rock(peak,j%3?'#793a46':dark,0,4,7,3.45,7+rand(j)*4,4).rotation.x=.46;
-     if(j%4===0){
-       beam(peak,lava,[0,13,4],[0,.8,13],.69);
-       beam(peak,lava,[0,.8,13],[-2,-1,r],.74);
-     }
-   }
+// Keep prop collisions and their visible models at exactly the same coordinates.
+export function outerProps(i:number){
+ const result:{x:number,z:number,r:number}[]=[];
+ if(i===9)for(let j=0;j<5;j++){
+   const a=j*1.13+.92;
+   result.push({x:sin(a)*12,z:cos(a)*12,r:.61});
  }
- if(i===5){
-   for(let k=0;k<5;k++){
-     const m=ring(group,['#ff8b89','#ffc279','#ffe594','#9fd9cd','#ae94f1'][k],0,2,-5,13-k);
-     m.geometry=new T.TorusGeometry(1,.049,8,32,Math.PI);
-   }
-   art(group,'House3',0,0,2,1.68);
- }else if(i===6){
-   for(let k=-1;k<=1;k++){
-    const p=node(group,k*6,0,-6),h=k?8:14;
-    for(let n=0;n<6;n++)disc(p,['#e18a5e','#f2ac75','#bf6350'][n%3],0,h*(n+.5)/6,0,6-n*.51,h/6+.08);
-   }
-   for(let j=0;j<5;j++){
-     const x=12*sin(j*4),z=4+cos(j*2)*6;
-     box(group,'#729454',x,3,z,1.68,6.12,1.68);
-     for(const k of [-1,1]){
-       box(group,'#87a854',x+k*1.25,2.13,z,2.35,.96,.96);
-       box(group,'#87a854',x+k*2,3.11,z,1,2.82+k,1);
-     }
-   }
- }else if(i===7){
-   cone(group,'#813744',0,7,0,14,20);disc(group,lava,0,13,0,4.7,.98);crystal(group,lit,0,15,0,2.7,6);
- }else if(i===8){
-   for(const x of [-7,0,7])art(group,'Finial',x,0,-4,x?1.95:2.86,'#ab83dd');
-   art(group,'House0',0,0,3,1.27,'#b389ec');
- }else if(i===9){
-   disc(group,'#ffe699',0,.02,0,r*.91,.42);
-   art(group,'House1',0,.22,-3,1.93);
-   for(let j=0;j<5;j++){
-     const a=j*1.13+.92,p=node(group,sin(a)*12,0,cos(a)*12);
-     disc(p,oak,0,4,0,.61,8);
+ if(i===8||i===10)for(let j=0;j<22;j++){
+   // Leave the entire collision circle inside the walking boundary.
+   const a=j*tau/22,d=islands[i].radius-(i===10?2.7:2.1),x=sin(a)*d,z=cos(a)*d;
+   if(z>0&&Math.abs(x)<6||i===8&&z>=6)continue;
+   result.push({x,z,r:i===8?.77:1.31});
+ }
+ return result;
+}
+function future(g:Node,i:number){
+ const group=node(g),r=islands[i].radius;
+ outerProps(i).forEach(({x,z,r},j)=>{
+   if(i===8)art(group,'Fir',x,0,z,1.12+rand(j),'#ad78d4');
+   if(i===10)geode(group,j%3?'#ac8ff0':'#70d4ec',x,z,r,1.22+2.18*rand(j));
+   if(i===9){
+     const p=node(group,x,0,z);
+     disc(p,oak,0,4,0,r,8);
      for(let k=0;k<7;k++){
        const q=node(p);q.rotation.y=tau*k/7;
        orb(q,k%2?'#91b44d':'#58ae71',0,8,2,1.35,.64,3.23).rotation.x=.35;
      }
    }
+ });
+ if(i===8){
+   for(const x of [-7,0,7])art(group,'Finial',x,0,-4,x?1.95:2.86,'#ab83dd');
+   art(group,'House0',0,0,3,1.27,'#b389ec');
+ }else if(i===9){
+   place(group,new T.CylinderGeometry(r*.89,r*.92,.42,96),'#ffe699',0,.02,0,1,1,1);
+   art(group,'House1',0,.22,-3,1.93);
  }else if(i===10){
-   for(let j=0;j<7;j++)crystal(group,j%2?magicViolet:'+#8adeff',sin(j)*4,6,-4+cos(j)*4,3.2,12+sin(j)*6);
+   geode(group,'#a385ef',0,-4,2.89,10);
+   for(let j=0;j<6;j++){
+     const a=j*tau/6;
+     geode(group,j%2?'#d68afa':'#8adeff',sin(a)*3.94,-4+cos(a)*3.94,1.96,3.54+2.72*(1-cos(a)));
+   }
  }else{
-   disc(group,slate,0,3,0,8,6);
-   orb(group,'#a396db',0,6,0,8,6,8);box(group,lit,0,2.8,7.8,3,5,.43);
+   place(group,new T.CylinderGeometry(8,8,6,64),slate,0,3,0,1,1,1);
+   place(group,new T.SphereGeometry(8,64,24,0,tau,0,Math.PI/2),'#a396db',0,6,0,1,.75,1);
+   disc(group,brass,0,6,0,8.22,.39);box(group,lit,0,2.8,8,3,5,.43);
    const p=node(group,0,12,0);p.rotation.z=1.09;
    disc(p,slate,0,3,0,1.94,15);
    for(const y of [-4,1,10.4])disc(p,brass,0,y,0,2.34,1);
    disc(p,'+#9be8ff',0,11,0,1.92,.17);
  }
 }
-const magicViolet='+#d68afa';
 export function extras(parent:Node){
  const g=node(parent);
  for(let j=0;j<270;j++){
@@ -204,7 +207,7 @@ export function distant(land:Node,i:number,home:{x:number,z:number}){
      }
      disc(g,slate,0,.24,13,4.84,.49);
      disc(g,'+#ec94eb',0,.53,13,3.97,.22);
-     crystal(g,'+#ffe997',0,2.61,13,2.35,3.55);
+     orb(g,'+#ffe997',0,2.62,13,2.1);
    }
  }
  if(i!==2)for(let j=0;j<46;j++){
@@ -220,7 +223,7 @@ export function distant(land:Node,i:number,home:{x:number,z:number}){
      const t=node(g,i?x:x*.82,0,i?z:-12-Math.abs(z)*.4);
      disc(t,oak,0,2,0,.58,4);
      for(let k=0;k<3;k++){
-       if(i)cone(t,['#286968','#428574','#7ba778'][k],0,4+k*2,0,3.7-k*.69,6.7);
+       if(i)orb(t,['#286968','#428574','#7ba778'][k],0,4+k*2,0,3.7-k*.69,2.77,3.7-k*.69);
        else rock(t,['#45776b','#649577','#92ba84'][k],2*sin(k*2),3.7+k*1.24,2*cos(k*2),3.8,3.36,3.8);
      }
    }

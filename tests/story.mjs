@@ -27,9 +27,10 @@ for(const pad of letterPads){
 const old=fresh();delete old.avatar.gender;delete old.search;delete old.alphabet;delete old.library;
 const original=restore(JSON.stringify(old));
 assert.equal(original.avatar.gender,0);assert.equal(region(original),0);
+assert.equal(spots(original).filter(p=>p.kind==='part').length,0);original.met[0]=true;
 assert.equal(spots(original).filter(p=>p.kind==='part').length,25);
-original.x=bookGate.x;original.z=bookGate.z;assert.ok(!cross(original,4));
-assert.equal(original.library,false);
+original.installed=Array.from({length:25},(_,i)=>i);original.x=bookGate.x;original.z=bookGate.z;assert.ok(cross(original,4));
+assert.equal(original.library,true);
 const test=fresh();test.library=true;
 for(const p of spots(test).filter(p=>p.kind==='letter')){
   test.x=p.x;test.z=p.z;test.storyY=p.y;assert.ok(collect(test,p));assert.ok(!collect(test,p));

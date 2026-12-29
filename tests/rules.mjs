@@ -13,7 +13,6 @@ import {
   groveGate,
   blocks,
   pitAt,
-  fall,
   fields,
   trees,
   holes,
@@ -89,7 +88,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     for(const p of [origin,gate])assert.ok(queue.some(q=>distance(p,q)<3.15),'Unreachable landmark')
     console.log(side?'Forest':'Moon','all spawn points and landmarks reachable')
   }
-  let s = fresh();
+  let s = fresh();s.met[0]=s.met[1]=true;
   for (const side of [false, true])
     for (const p of fields[+side]) {
       assert.ok(p && !pitAt(p, side, 1.65));
@@ -105,8 +104,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       assert.ok(!collect(s, p));
     }
   };
-  grab('part', 8);
-  assert.equal(fall(s), 8);
+  assert.equal(holes[0].length,0);
+  assert.equal(begin({...fresh(),side:true,loaded:seq(20)}).q.length,20);
   assert.equal(spots(s).filter((p) => p.kind === 'part').length, 25);
   for (let j of seq(3)) {
     grab('part', 8);
@@ -115,7 +114,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   }
   s.x = forestBridge.x;
   s.z = forestBridge.z;
-  assert.ok(!cross(s,1));
+  assert.ok(!cross(structuredClone(s),1));
   grab('part', 1);
   s.x = s.z = 0;
   transfer(s);
@@ -129,14 +128,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       grab('block', Math.min(8, total(s) - s.loaded.length));
       s.x = groveGate.x;
       s.z = groveGate.z;
-      assert.ok(!cross(s,1));
+      assert.ok(cross(structuredClone(s),1));
       Object.assign(s, origin);
       transfer(s);
       s = restore(JSON.stringify(s));
     }
     s.x = groveGate.x;
     s.z = groveGate.z;
-    assert.ok(!cross(s,1));
+    assert.ok(cross(structuredClone(s),1));
     if (!l) assert.deepEqual(begin(s).q, blocks);
     assert.throws(() => restore(JSON.stringify({ ...s, parts: [0] })));
     let a = begin(s);
@@ -146,7 +145,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     for (let j of seq(total(s))) a = move(a, '⤓');
     assert.ok(a.over && !a.won);
     s.round = a;
-    assert.ok(!cross(s,1));
+    assert.ok(cross(structuredClone(s),1));
     a = begin(s);
     for (let j of seq(total(s))) for (let k of best(a)) a = move(a, k);
     console.log('Round', l + 1, 'lines', a.lines, 'target', goalLines(l));

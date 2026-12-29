@@ -14,7 +14,7 @@ try {
   await p.goto('http://127.0.0.1:5199');
   console.log(b.version());
   await click(/New game/);
-  await click(/Start mission/);await click(/See you/);
+  await click(/Start mission/);
   await p.keyboard.down('w');
   await wait(420);
   await p.keyboard.up('w');

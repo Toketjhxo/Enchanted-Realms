@@ -54,7 +54,7 @@ try {
   await click('coat Rose');
   await p.getByLabel('Explorer name').fill('Luna');
   await shot('character');
-  await click(/Start mission/);await click(/See you/);
+  await click(/Start mission/);
   await shot('spawn');
   console.log('Pointer lock', await p.evaluate(() => !!document.pointerLockElement));
   await key('g');

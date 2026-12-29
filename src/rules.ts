@@ -6,7 +6,7 @@ export const fallTime = (level: number, lines: number) =>
   Math.max(260, 1120 * Math.pow(0.86, level) - lines * 32);
 export const rotate = (a: number[][]) => a[0].map((_, x) => a.map((row) => row[x]).reverse());
 export function begin(s: { level: number; side: boolean; loaded: number[]; installed: number[] }) {
-  if (!s.side || s.loaded.length !== total(s) || s.installed.length !== 25) throw Error('Loom not ready');
+  if (!s.side || s.loaded.length !== total(s)) throw Error('Loom not ready');
   const q = s.loaded.map((id) => blockType(id));
   return {
     target: goalLines(s.level),

@@ -1,0 +1,44 @@
+﻿.lavaMenu,.lavaPlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;--ember:#992e1d;--coal:#482431;--cream:#fff0d6;color:var(--coal);font:500 clamp(13px,1.8vh,18px) 'Segoe UI',sans-serif}
+.lavaMenu{background:linear-gradient(130deg,#360e2699,#8b24094d);backdrop-filter:blur(4px);padding:3vh 2vw}
+.lavaPaper{border:3px solid #ffbd62;outline:1px solid #ab502c77;outline-offset:-8px;background:radial-gradient(ellipse at top,#fffbee,#ffe4bb);padding:1.55em;border-radius:2em;width:min(42em,95vw);max-height:96vh;overflow:auto;box-shadow:0 6px #842e20,0 16px 54px #19041594}
+.lavaPaper h1{font:bold 3.65em/.98 Georgia,serif;color:#942c19;text-shadow:0 2px #ffc55a;letter-spacing:-.05em;margin:.1em 0}
+.lavaPaper p{margin:.5em 0;line-height:1.4}
+.lavaPaper header,.lavaOptions,.lavaStats,.lavaRow{display:flex;align-items:center;gap:.45em;justify-content:space-between}
+.lavaPaper header span{font-size:.82em;letter-spacing:.09em;text-transform:uppercase;font-weight:800;color:#95391d}
+.lavaPaper small{display:block;font:600 .86em 'Segoe UI';color:inherit}
+.lavaPaper button,.lavaPaper select{font:700 .94em 'Segoe UI';padding:.72em .85em;background:#fff9ed;border:1px solid #d39262;color:#682c22;border-radius:1em;margin:0;box-shadow:0 3px #ab58284a}
+.lavaPaper header button{font-size:.85em;border-radius:3em;white-space:nowrap}
+.lavaPaper button:hover:enabled{background:#ffcf80;color:#6b2318}
+.lavaPaper button[aria-pressed=true]{background:#632839;color:#ffe7c0}
+.lavaPaper .ignite{color:white;background:linear-gradient(#d94b1c,#ab2d19);border-color:#ad2c15;box-shadow:0 4px #802223}
+.lavaMeter{height:.68em;background:#e6be93;overflow:hidden;border-radius:2em;margin:.8em 0 .4em}
+.lavaMeter i{display:block;background:linear-gradient(90deg,#ac301c,#f8831d);height:100%}
+.lavaChoices{display:grid;grid-template-columns:repeat(4,1fr);gap:.5em;margin:1.2em 0}
+.lavaChoices button{padding:.86em .25em}
+.lavaChoices small{margin-top:.31em}
+.lavaChoices strong{display:block;color:#b24b18;letter-spacing:.05em;font-size:1.34em}
+.lavaOptions label{white-space:nowrap}
+.lavaOptions small{text-align:right}
+.lavaConfirm{margin:2em 0}.lavaConfirm button,.lavaPaper .resumeFlow{margin:1em .45em 0 0}
+.lavaPlay{gap:5vmin;background:linear-gradient(90deg,#200a2026,transparent 45%,#200a2088)}
+.lavaPanel{width:min(35vw,22em);display:flex;flex-direction:column;gap:.83em}
+.lavaPanel h1{font-size:2.9em}
+.lavaStats{background:#502134;border-radius:1em;color:var(--cream);padding:.69em .83em}
+.flowNotice{min-height:2.65em;font-weight:600;line-height:1.3}
+.lavaPanel .ignite{font-size:1.15em}
+.lavaRow button{flex:1;padding:.72em .25em}
+.flowStars{font-size:2.5em;color:#d15b08;animation:rise .52s;text-align:center}
+.lavaGrid{display:grid;width:min(82vh,54vw);aspect-ratio:1;touch-action:manipulation}
+.lavaGrid button,.lavaGrid button:hover:enabled,.lavaGrid button:active:enabled{box-shadow:none;background:transparent;transform:none;margin:0;border:0;border-radius:12%;opacity:1;padding:0}
+.lavaGrid button:focus-visible,.lavaGrid button.reveal{outline:3px solid #ffef85;outline-offset:-4px}
+.lavaGrid button.jam{outline:4px dashed #ffedc8;outline-offset:-4px}
+@media(max-aspect-ratio:11/10){
+ .lavaPlay{flex-direction:column;gap:3vh}
+ .lavaGrid{width:min(90vw,58vh)}
+ .lavaPanel{width:min(94vw,38em);gap:.46em;padding:1em 1.24em;max-height:34vh}
+ .lavaPanel h1{font-size:1.75em}.lavaPanel>small{display:none}
+ .lavaPanel .ignite,.lavaPanel button{padding:.46em}
+ .flowNotice{min-height:0}
+}
+@media(max-width:600px){.lavaChoices{grid-template-columns:1fr 1fr}.lavaOptions{flex-wrap:wrap}.lavaOptions small{text-align:left}}
+@media(max-height:540px) and (min-aspect-ratio:11/10){.lavaPanel{font-size:12px;width:39vw;gap:.5em;padding:1.2em}.lavaPanel h1{font-size:1.7em}.lavaPanel>small{display:none}}

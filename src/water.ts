@@ -8,20 +8,25 @@ export function waters(){
   const reflection=new Reflector(new T.PlaneGeometry(138,138,140,140),{
     textureWidth:512,textureHeight:288,multisample:0,clipBias:.001,
     shader:{
-      uniforms:{time:{value:0},stepAt:{value:new T.Vector3(0,0,-10)},color:{value:null},
+      uniforms:{localPlane:{value:new T.Vector4()},time:{value:0},stepAt:{value:new T.Vector3(0,0,-10)},color:{value:null},
         textureMatrix:{value:null},tDiffuse:{value:null},lagoon:{value:true},quality:{value:true}},
       vertexShader:`
         uniform float time;
         uniform mat4 textureMatrix;
+        uniform vec4 localPlane;
+        varying vec2 q;
         varying vec4 uvRef;
         varying vec3 p;
         void main(){
+          q=position.xy*localPlane.xy+localPlane.zw;
           p=(modelMatrix*vec4(position,1.)).xyz;
-          p.y+=.018*sin(p.x*1.53+p.z+time*1.38)+.011*cos(p.z*2.-time*2.);
+          float wave=.018*sin(p.x*1.53+p.z+time*1.38)+.011*cos(p.z*2.-time*2.);
+          p.y+=wave*(1.-smoothstep(30.,31.2,length(q)));
           uvRef=textureMatrix*vec4(position,1.);
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         }`,
       fragmentShader:`
+        varying vec2 q;
         uniform sampler2D tDiffuse;
         uniform float time;
         uniform bool lagoon,quality;
@@ -29,7 +34,7 @@ export function waters(){
         varying vec4 uvRef;
         varying vec3 p;
         void main(){
-          vec2 q=p.xz;if(length(q)>32.7)discard;
+          if(length(q)>32.7)discard;
           float d=distance(cameraPosition,p),t=time*.54;
           float w=sin(q.x*.68+sin(q.y*.53+t))*.45+cos(q.y*.63+cos(q.x*.82-t))*.45;
           float r=sin(q.x*1.73+sin(q.y*3.+t)+t)+cos(q.y*3.1+sin(q.x*2.-t));
@@ -48,7 +53,7 @@ export function waters(){
             float shore=min(abs(length(q)-2.36),abs(length(q-vec2(11.,-10.))-4.04));
             color+=.41*(1.-smoothstep(0.,.115,shore+.062*r));
           }
-          gl_FragColor=vec4(mix(color,vec3(.72,.906,.996),smoothstep(18.,68.,d)),lagoon?1.:.77);
+          gl_FragColor=vec4(mix(color,vec3(.24,.69,.88),.68*smoothstep(30.,124.,d)),lagoon?1.:.77);
           #include <colorspace_fragment>
         }`
     }
@@ -81,6 +86,8 @@ export function waters(){
       reflection.scale.setScalar(1);
       reflection.position.x=reflection.position.z=0;
     }
+    // Island-local coordinates keep the shoreline and ripples aligned across crossings.
+    mat.uniforms.localPlane.value.set(reflection.scale.x,-reflection.scale.y,reflection.position.x,reflection.position.z);
   }};
 }
 

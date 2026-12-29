@@ -34,11 +34,13 @@ try{
  };
  const sample=async()=>console.log(await p.locator('canvas').evaluate(c=>[c.dataset.draw]),(await p.locator('body').innerText()).slice(0,200));
  const lib=(x,z,yaw=0,storyY=0)=>({...unlocked(),library:true,x,z,yaw,storyY,introductions:Array(5).fill(true)});
- await start(lib(0,29));await shot('court');
+ await start(lib(0,29));await shot('court');await key('l');await p.waitForSelector('.skyview');await p.setViewportSize({width:1672,height:941});await shot('library-view');await p.setViewportSize({width:980,height:600});await key('l');
  await start(lib(5,8));await shot('keeper');
  await start(lib(0,7));
  await shot("hall");await sample();
- await start(lib(0,3));await key('e');await wait(250);assert.match(await p.locator('body').innerText(),/Bind the alphabet/);
+ await start(lib(0,3));await key('e');await wait(250);assert.equal(await p.locator('.lectern').count(),0);
+ await start({...lib(0,23),alphabet:seq(26)});await key('e');await click(/Start chapter 1/);await p.waitForSelector('.lettersGrid');
+ await start(lib(0,23));await key('e');await wait(250);assert.match(await p.locator('body').innerText(),/Bind the alphabet/);
  const b=polar(-1.45,22);await start(lib(b.x,b.z,-1.56,6));await key("e");await wait(280);assert.match(await p.locator('body').innerText(),/1\/26/);await shot('upper');
  await start(lib(16,6));await shot('stair');await p.keyboard.down('w');await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').dataset.pose)[1]<1);await p.keyboard.up('w');await key('p');
  const y=await p.evaluate(k=>JSON.parse(localStorage[k]).storyY,saveKey);console.log('Walked up',y);assert(y>0);

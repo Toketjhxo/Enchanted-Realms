@@ -1,4 +1,4 @@
-import {bookGate,flowerGate,gardenExit,houses,trees,holes,forestBridge,groveGate,waterGate,shore,origin,distance,type Point} from './data.ts';
+import {bookGate,flowerGate,gardenExit,houses,trees,forestBridge,groveGate,waterGate,shore,origin,distance,type Point} from './data.ts';
 
 // One connected walkable grid per world. Sample anywhere on it, then
 // shorten the path where a straight segment clears all obstacles.
@@ -8,7 +8,7 @@ export function navigation(zone:number){
   const inside={x:house.x,z:house.z+(zone===2?2:1.55)};
   const obstacles=[house,{...origin,r:2.08},
     ...(zone===0?[forestBridge,waterGate,flowerGate,bookGate]:zone===1?[groveGate]:zone===3?[gardenExit]:[shore]).map(p=>({...p,r:1.8})),
-    ...(zone===1?trees:zone===0?holes[0]:[])];
+    ...(zone===1?trees:[])];
   const safe=(p:Point)=>Math.hypot(p.x,p.z)<31 && obstacles.every(o=>distance(o,p)>o.r+.61);
   const clear=(a:Point,b:Point)=>{
     const x=b.x-a.x,z=b.z-a.z;

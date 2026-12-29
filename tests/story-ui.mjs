@@ -21,7 +21,7 @@ try{
  await p.goto('http://127.0.0.1:4173/');
  const g=generate(10);
  const unlocked={meadow:false,bench:seq(30),petals:{...garden(1),won:true,flowers:[]}};
- await resume({...unlocked,library:true,alphabet:seq(26),search:g,x:0,z:2.6,yaw:0});
+ await resume({...unlocked,library:true,alphabet:seq(26),search:g,x:0,z:23,yaw:0});
  await p.keyboard.press('e');await click(/Resume word search/);
  await p.locator('.filterWords input').check();
  const read=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
@@ -34,7 +34,7 @@ try{
    }),'Layout failed '+width+'x'+height);
  }
  await p.setViewportSize({width:1280,height:720});await wait(300);
- await p.locator('.wordList button').first().click();assert.equal(await p.locator('.hinted').count(),1);
+ assert.equal(await p.locator('.wordList button').count(),0);
  const rect=await p.locator('.lettersGrid').boundingBox();
  const pos=i=>[rect.x+rect.width*(i%30+.5)/30,rect.y+rect.height*(Math.floor(i/30)+.5)/30];
  for(const [i,e] of g.entries.entries()){
@@ -53,5 +53,5 @@ try{
  const result=await read();
  assert.equal(result.library,false);assert.equal(result.alphabet.length,26);assert.equal(result.search.found.length,100);
  assert.deepEqual(errors,[]);
- console.log('Production layouts, hints, filter, all 100 words, completion and return passed');
+ console.log('Production layouts, word list, filter, all 100 words, completion and return passed');
 }finally{await browser.close()}
