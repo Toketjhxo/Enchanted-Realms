@@ -18,7 +18,7 @@ export function roundGround(radius:number,steps:number){
   return geo;
 }
 
-export const moonSteps=160;
+export const moonSteps=72;
 const smooth=T.MathUtils.smoothstep;
 const mix=T.MathUtils.lerp;
 
@@ -39,7 +39,7 @@ function noise(x:number,y:number,z:number){
 
 export function lunarShell(radius:number){
   const start=Math.PI/3, size=radius/Math.sin(start);
-  const geo=new T.SphereGeometry(size,4*moonSteps,128,0,Math.PI*2,start,Math.PI-start);
+  const geo=new T.SphereGeometry(size,4*moonSteps,68,0,Math.PI*2,start,Math.PI-start);
   geo.translate(0,-size*Math.cos(start),0);
   const normals=geo.attributes.normal;
   const colors=new T.BufferAttribute(new Float32Array(normals.count*3),3);

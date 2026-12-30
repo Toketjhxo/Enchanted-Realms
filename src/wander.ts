@@ -49,6 +49,8 @@ export function wanderers(unlocked=()=>true,startingArea=0){
         if(grid)grid.route(from,grid.destination(from)).forEach(p=>add(p));
         else if(area===4){
           for(const p of [{x:6,z:24},{x:6,z:16},{x:0,z:16},{x:0,z:8},{x:-6,z:6},{x:0,z:8},{x:0,z:16},{x:6,z:16},{x:6,z:24}])add(p);
+        }else if(area===8){
+          for(const [x,z] of [[-.85,13],[0,10.5],[1,8],[0,5],[1,8],[0,10.5],[-.85,13],[0,16]])add({x,z})
         }else if(area===7){
           for(const [x,z] of [[0,21],[-1.3,17],[-1,14],[.9,10],[0,6],[.9,10],[-1,14],[0,21]])add({x,z})
         }else{

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {islands,fresh,seq,key as saveKey} from '../src/data.ts';
+import {fresh,seq,key as saveKey,peakDragon} from '../src/data.ts';
 const unlocked=()=>({...fresh(),installed:seq(25),loaded:seq(20),round:{won:true,over:true},charged:seq(20).map(i=>10+i),fitted:seq(10),slotted:seq(20),tideWon:true,arch:seq(40),bench:seq(30),petals:{won:true,flowers:[],current:0,next:0,level:1,offset:0}});
 import { chromium } from 'playwright-core';
 import {existsSync} from 'node:fs'
@@ -28,7 +28,20 @@ try{
  const shot=async n=>{await p.waitForTimeout(420);await p.screenshot({path:'tests/shots/ember-'+n+'.jpg',quality:92})}
  const click=async name=>p.getByRole('button',{name}).first().click()
  const key=k=>p.keyboard.press(k)
+ const dragonVisit={...unlocked(),outer:7,x:peakDragon.x+1.6,z:peakDragon.z+3.1,yaw:.477}
  await p.addInitScript(([k,v])=>{if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(v))},[saveKey,{...unlocked(),outer:7,x:0,z:23}])
+ async function greetDragon(){
+   await click(/Resume/);await shot('dragon')
+   assert.equal(await p.evaluate(({x,z})=>window.walkable(x,z),peakDragon),false)
+   await p.keyboard.down('w')
+   await p.getByRole('button',{name:/Greet the dragon/}).waitFor()
+   await p.keyboard.up('w')
+   await key('e')
+   await p.locator('.toast').filter({hasText:'dragon'}).waitFor()
+   await shot('greeting')
+   assert.deepEqual(errors,[])
+   console.log('Dragon approach, collision and greeting passed.')
+ }
  await p.goto('http://127.0.0.1:5194/?survey')
  await p.waitForSelector('canvas[data-pose]')
  await click(/Resume/);await shot('arrival')
@@ -95,6 +108,8 @@ try{
  await click('Start Flow');await p.getByText('Full Eruption').waitFor()
  await click('Back to cave');await key('l');await shot('full')
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage[k]).flow.rewards.length,saveKey),4)
+ await p.evaluate(([k,s])=>window.addEventListener('pagehide',()=>localStorage.setItem(k,JSON.stringify(s))),[saveKey,dragonVisit])
+ await p.reload();await greetDragon()
  assert.deepEqual(errors,[])
  console.log('Ember Peak arrival, walk, cave, blocked route, hint, restart, optimal solution, stars and save reload passed.')
 }finally{await browser?.close();await server.close()}

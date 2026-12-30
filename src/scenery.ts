@@ -35,20 +35,26 @@ export function beam(g:Node,c:string,a:number[],b:number[],r:number){
  const m=disc(g,c,p.x,p.y,p.z,r,v.distanceTo(w)+.018);
  m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),w.sub(v).normalize());return m;
 }
+const tinted=new T.MeshStandardMaterial({roughness:.8,metalness:.03})
+function batchPaint(m:T.Material){
+ return m instanceof T.MeshStandardMaterial&&!m.map&&!m.transparent&&!m.vertexColors&&m.emissive.getHex()===0&&m.side===T.FrontSide&&m.metalness===.03&&m.roughness===.8?tinted:m
+}
+const fixed=new WeakSet<T.InstancedMesh>()
 export function batch(g:Node){
  g.updateWorldMatrix(true,true);
  const inv=g.matrixWorld.clone().invert(),bins=new Map<string,T.Mesh[]>();
  g.traverse(o=>{if(o instanceof T.Mesh){
-  const k=o.geometry.uuid+o.material.uuid;
+  const k=o.geometry.uuid+batchPaint(o.material).uuid;
   if(!bins.has(k))bins.set(k,[]);
   bins.get(k)!.push(o);
  }});
  g.clear();
  for(const ms of bins.values()){
-   const m=new T.InstancedMesh(ms[0].geometry,ms[0].material,ms.length);
+   const m=new T.InstancedMesh(ms[0].geometry,batchPaint(ms[0].material as T.Material),ms.length);
+   if(m.material===tinted)ms.forEach((v,i)=>m.setColorAt(i,(v.material as T.MeshStandardMaterial).color));
    m.name=ms[0].name||g.name;
    ms.forEach((v,i)=>m.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inv,v.matrixWorld)));
-   m.receiveShadow=true;g.add(m);
+   m.receiveShadow=true;fixed.add(m);g.add(m);
  }
 }
 // Keep the transforms and materials of distant scenery, but spend fewer
@@ -57,17 +63,77 @@ const coarse=new Map<T.BufferGeometry,T.BufferGeometry>([
  [soft,square],[ball,new T.SphereGeometry(1,6,4)],
  [pipe,new T.CylinderGeometry(1,1,1,6)],[loop,new T.TorusGeometry(1,.042,3,14)]
 ]);
+// Weld vertices within a small fraction of a distant model's bounds. Reuse
+// the original vertex buffers, so bringing a model closer only swaps indices.
+function silhouette(g:T.BufferGeometry){
+ const cached=coarse.get(g)
+ if(cached)return cached
+ const pos=g.attributes.position
+ if(!pos||pos.count<400)return g
+ g.computeBoundingBox()
+ const {min,max}=g.boundingBox!,step=22/Math.max(max.x-min.x,max.y-min.y,max.z-min.z)
+ const cells=new Map<number,number>(),remap=new Uint32Array(pos.count)
+ for(let i=0;i<pos.count;i++){
+   const k=Math.round((pos.getX(i)-min.x)*step)+32*Math.round((pos.getY(i)-min.y)*step)+1024*Math.round((pos.getZ(i)-min.z)*step)
+   if(!cells.has(k))cells.set(k,i)
+   remap[i]=cells.get(k)!
+ }
+ const faces=[],idx=g.index
+ for(let i=0;i<(idx?.count??pos.count);i+=3){
+   const a=remap[idx?idx.getX(i):i],b=remap[idx?idx.getX(i+1):i+1],c=remap[idx?idx.getX(i+2):i+2]
+   if(a!==b&&a!==c&&b!==c)faces.push(a,b,c)
+ }
+ if(!faces.length)return g
+ const low=new T.BufferGeometry()
+ for(const key in g.attributes)low.setAttribute(key,g.attributes[key])
+ low.setIndex(faces);coarse.set(g,low);return low
+}
 export function sceneryDetail(root:Node){
+ const fine:T.Object3D[]=[]
+ const groups:{mesh:T.InstancedMesh,full:number,far:number}[]=[]
  const meshes:{mesh:T.InstancedMesh,full:T.BufferGeometry,low:T.BufferGeometry}[]=[];
  root.traverse(mesh=>{
-   if(!(mesh instanceof T.InstancedMesh))return;
-   const low=coarse.get(mesh.geometry);
-   if(low)meshes.push({mesh,full:mesh.geometry,low});
+   if(!(mesh instanceof T.InstancedMesh)){
+     if(mesh instanceof T.Mesh&&mesh.name==='Folio')fine.push(mesh)
+     return
+   }
+   const original=mesh.geometry
+   original.computeBoundingSphere()
+   const radius=original.boundingSphere!.radius
+   const matrix=new T.Matrix4()
+   let size=0
+   const major:number[]=[],minor:number[]=[]
+   for(let i=0;i<mesh.count;i++){
+     mesh.getMatrixAt(i,matrix)
+     const scale=radius*matrix.getMaxScaleOnAxis()
+     size=Math.max(size,scale)
+     if(scale<.53)minor.push(i);else major.push(i)
+   }
+   if(size<.74)fine.push(mesh)
+   else if(fixed.has(mesh)&&mesh.count>40&&minor.length&&major.length){
+     // Store the large pieces first once, then vary only the draw count.
+     // Keep the full bounds, and move tint and transform as one record.
+     mesh.computeBoundingSphere()
+     const order=major.concat(minor)
+     for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+       if(!attr)continue
+       const old=attr.array.slice(),n=attr.itemSize
+       for(let j=0;j<order.length;j++){
+         const k=order[j]*n
+         attr.array.set(old.subarray(k,k+n),j*n)
+       }
+     }
+     groups.push({mesh,full:mesh.count,far:major.length})
+   }
+   const low=silhouette(original)
+   if(low!==original)meshes.push({mesh,full:mesh.geometry,low});
  });
  let detailed=true;
  return (near:boolean)=>{
    if(near===detailed)return;
    detailed=near;
+   for(const mesh of fine)mesh.visible=near;
+   for(const {mesh,full,far} of groups)mesh.count=near?full:far;
    for(const {mesh,full,low} of meshes)mesh.geometry=near?full:low;
  };
 }

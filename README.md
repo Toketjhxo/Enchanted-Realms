@@ -68,6 +68,14 @@ Use E at the open book by the entrance to play. Drag along a word, or click the 
 
 The first chapter has 10 words in a 12 × 12 grid. Each new chapter adds 10 words and two rows and columns. Later puzzles introduce more directions. The final chapter has 100 words in a 30 × 30 grid and can be replayed. Each letter and word saves automatically. Choose **Save & explore** to leave the table at any point. Walk past the fountain and across the bridge to visit the moon. Return to the floating book to resume your board.
 
+## Duskspire · The Shifting Labyrinth
+
+Cross the Duskspire bridge, press **E** at the castle and follow the yellow crystals into Cleo’s room. Press **E** near her to talk. After the conversation, walk through the glowing passage behind her.
+
+Walk with **WASD** or the arrow keys, sprint with **Shift** and sneak with **Ctrl**. Hold **.** to see where you’ve walked. You can look around with the mouse while the map is open. **R** restarts the same maze and **Esc** pauses it.
+
+Find the single glowing exit. Your completion time is saved without a time limit. **Continue** opens the next maze. **Leave Island** returns you to free roam as Cleo walks to the Moon. When you visit again, give her time to walk back.
+
 ## Saves and development
 
 Progress is stored locally in the same browser profile and origin under **enchanted-moon-grove**. Older saves outside the Moon with an unfinished Moonweaver resume on the Moon with their progress preserved. Choosing **Main menu · reset** clears the current mission.
@@ -79,6 +87,8 @@ Progress is stored locally in the same browser profile and origin under **enchan
 - npm run build
 - npm test
 - npm run test:islands
+- npm run test:dusk
+- node tests/bridge-view.mjs
 - npm run test:story
 - npm run test:flowers
 - npm run test:water

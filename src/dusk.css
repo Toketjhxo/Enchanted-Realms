@@ -1,0 +1,17 @@
+﻿.dusk{position:fixed;inset:0;pointer-events:none;color:#452f58;display:grid;place-items:center}
+.dusk button{pointer-events:auto;font-weight:700;color:#58355d;border:1px solid #b38545;background:linear-gradient(#fff9de,#f4dbae);box-shadow:0 3px #ab7449;margin:.4em;letter-spacing:.04em}
+.dusk button:hover,.dusk button:focus-visible{background:#ffebb0;transform:translateY(-2px)}
+.duskPaper,.duskTimer,.duskPrompt,.duskMap,.duskWin{border:3px double #b1844c;outline:3px solid #ffe7b0;border-radius:22px;background:radial-gradient(ellipse at top,#fffbee,#ffe6bc);box-shadow:0 12px 40px #35124463;padding:1.55em;text-align:center;max-width:min(91vw,30em)}
+.duskPaper h2{color:#694576;font:bold 1.8rem Georgia;margin:.14em}
+.duskPaper p{line-height:1.6}
+.duskPrompt,.duskTimer,.duskWin{position:absolute;padding:.7em 1.25em;font-weight:700}
+.duskTimer{top:4%;font-variant-numeric:tabular-nums}
+.duskPrompt{bottom:9%}
+.duskMap{position:absolute;display:none;width:min(78vw,96vh);height:min(78vw,96vh);max-width:unset;padding:12px;box-sizing:border-box}
+.duskMap.open{display:block}
+@media(min-aspect-ratio:1/1){.dusk:has(.duskMap.open) .duskTimer{left:2%;padding:.55em .75em;font-size:clamp(.65rem,1.42vw,1rem)}}
+@media(min-aspect-ratio:1/1){.duskMap{width:min(63vw,85vh);height:min(63vw,85vh)}}
+.duskBump{position:absolute;inset:0;box-shadow:inset 0 0 34px 5px #ffd783;opacity:0}
+.duskWin{bottom:4%;font:bold clamp(1.05rem,3vw,2rem) Georgia;letter-spacing:.062em}
+.duskPaper:has(p){align-self:end;margin-bottom:5vh;padding:1.1em 1.66em}
+@media(max-height:520px){.duskPaper{font-size:.84rem;padding:.5em}.duskPaper p{margin:.45em}}

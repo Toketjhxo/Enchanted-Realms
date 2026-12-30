@@ -35,7 +35,7 @@ try{
  };
  const sample=async()=>console.log(await p.locator('canvas').evaluate(c=>[c.dataset.pose,c.dataset.draw]),(await p.locator('body').innerText()).slice(0,200));
  const lib=(x,z,yaw=0,storyY=0)=>({...unlocked(),library:true,x,z,yaw,storyY,introductions:Array(5).fill(true)});
- const scenery=mode=>p.waitForFunction(expected=>document.querySelector('canvas').dataset.islands===expected,mode==='full'?'full,overview,overview,overview':'overview,overview,overview,overview');
+ const scenery=mode=>p.waitForFunction(expected=>document.querySelector('canvas').dataset.islands===expected,mode==='full'?'full,full,full,full':'overview,overview,overview,overview');
  await start(null);await scenery('overview');await shot('overview');await sample();
  await click(/New game/);await click(/Start mission/);await shot('hello');
  assert.equal(await p.getByRole('button',{name:/hint/i}).count(),0);await shot('first');await sample();
@@ -97,7 +97,7 @@ try{
  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').dataset.pose)[1]<-43);
  await shot('walk');
  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').dataset.pose)[1]>20);await p.keyboard.up('w');await p.keyboard.up('Shift');await sample();
- await scenery('overview');await shot('arrival');
+ await scenery('full');await shot('arrival');
  await p.keyboard.down('s');await p.keyboard.down('Shift');await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').dataset.pose)[1]<0);
  await p.keyboard.up('s');await p.keyboard.up('Shift');await sample();
  assert.deepEqual(errors,[]);

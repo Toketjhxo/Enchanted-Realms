@@ -1,10 +1,11 @@
+import {duskspire,duskFloor,duskBlocks} from './duskArt'
 import {emberPeak,emberHeight} from './ember'
 import type {Display} from './flowBoard'
 import {canStand} from './ranch';
 import {amberMesa,ranchFloor,desertBlocks} from './mesaLand';
 import {cloudsong,cloudFloor,cloudObstacles} from './cloudsong';
 import {roots,extras,distant,outerProps} from './skylands';
-import {radiance} from './radiance';
+
 import {art,breeze,butterflies,contact,gardenCulling} from './atelier';
 import {ground,gardens,elevation,groundShade} from './gardens';
 import {waters} from './water';
@@ -13,7 +14,7 @@ import {woven,housePath,names,rainbow,localFromMoon,landing,edge,bridgeHeight} f
 import {library} from './library';
 import {appearance,explorer,guideFor,type Character} from './characters';
 import {storyFloor,entranceBook} from './stairs';
-import {crossing,sceneryDetail} from './scenery';
+import {crossing,sceneryDetail,batch} from './scenery';
 import {islands,localToMoon,stepAcross,deckY} from './data';
 import {bookOpen,bookPath,flowerPath,bloomOpen,pippa,supplies,material} from './data';
 import { forestPath, waterPath, powered, isPickup,houses, region, walter, fox, blockType, trees, total } from './data';
@@ -387,7 +388,7 @@ export function world(
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }),
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(49, 1, 0.1, 850);
-  const illuminate=radiance(renderer,scene);
+
   renderer.toneMapping=T.NeutralToneMapping;
   renderer.toneMappingExposure=1.065;
   renderer.shadowMap.enabled = true;
@@ -409,12 +410,12 @@ export function world(
     new T.SphereGeometry(540, 40, 28),
     new T.ShaderMaterial({
       side: T.BackSide,
-      uniforms: { twilight:{value:false},daylight:{value:false},high:{value:new T.Color(.09,.085,.29)},time:{value:0},space:{value:true},low: { value: new T.Color('#f6caba') } },
+      uniforms: { twilight:{value:0},daylight:{value:false},high:{value:new T.Color(.09,.085,.29)},time:{value:0},space:{value:true},low: { value: new T.Color('#f6caba') } },
       vertexShader:
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:
         `
-        uniform vec3 high,low;uniform float time;uniform bool space,daylight,twilight;
+        uniform vec3 high,low;uniform float time;uniform bool space,daylight;uniform float twilight;
         varying vec3 v;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float field(vec2 p){
@@ -437,11 +438,13 @@ export function world(
             col=mix(vec3(1.,.823,.633),vec3(.397,.746,.997),smoothstep(-.1,.53,h));
             col=mix(col,vec3(1.,.96,.882),smoothstep(.59,.78,cloud)*smoothstep(.0,.24,h));
           }
-          if(twilight){
+          if(twilight>0.){
+            vec3 moonSky=col;
             col=mix(vec3(1.,.375,.19),vec3(.225,.053,.175),smoothstep(-.34,.235,h+.19*(cloud-.5)));
             col=mix(col,vec3(.14,.036,.13),smoothstep(.38,.93,h));
             col=mix(col,vec3(.87,.285,.236),smoothstep(.54,.71,cloud)*.69);
             col=mix(col,vec3(.63,.196,.32),smoothstep(.05,.52,-h));
+            col=mix(moonSky,col,twilight);
           }
           if(!space)col=mix(col,vec3(.055,.14,.41),.53);
           gl_FragColor=vec4(pow(col,vec3(2.2)),1.);
@@ -450,7 +453,7 @@ export function world(
     }),
   );
   // Draw space behind all geometry, including the far shore in wide views.
-  sky.renderOrder=-100;
+  sky.renderOrder=100;
   sky.material.depthWrite=false;
   scene.add(sky);
   const flutter=butterflies(scene);
@@ -499,7 +502,7 @@ export function world(
   // Preserve a walkable ring around each outer island's central landmark.
   const outcrops:Record<number,(Point&{r:number})[]>={
     5:cloudObstacles,6:desertBlocks,
-    7:[],8:[{x:0,z:3,r:4.7},...[-7,0,7].map(x=>({x,z:-4,r:x?3.1:4.6})),...outerProps(8)],
+    7:[],8:duskBlocks,
     9:[{x:0,z:-3,r:6},...outerProps(9)],10:[{x:0,z:-4,r:6},...outerProps(10)],11:[{...origin,r:8}]
   };
   // An older save can be inside a newly solid tree, tower or geode.
@@ -517,6 +520,7 @@ export function world(
     }
     s.x=0;s.z=edge(s.outer)-1;
   }
+  const travelCleo=duskspire(shorelines[8],cosmos);
   const ember=emberPeak(shorelines[7],shorelines[0]);
   let peakView=0;
   let flow:((dt:number)=>Display|undefined)|undefined;
@@ -534,18 +538,26 @@ export function world(
     return {door,cull,landcover,far:distant(land,i,houses[i]),base:group(land),rotor:group(land)};
   });
 
+  const horizon=new T.Frustum(),vp=new T.Matrix4(),bounds=new T.Sphere();
   const centers=islands.map(({i})=>localToMoon(i,origin));
-  const detail=shorelines.map(sceneryDetail);
+  const detail=shorelines.map(land=>sceneryDetail(land));
   const bridgeDetail=crossings.children.map(sceneryDetail);
+  const bridgeEnds=islands.slice(1).map(a=>landing(a.i));
+  // Cull at island granularity before Three traverses individual decorations.
+  const ranges=centers.map(()=>0)
+  const moonMist=new T.Color('#796baa'),lavaMist=new T.Color('#9c3641')
+  const summit=new T.Color('#ffba85'),neutralSun=new T.Color('#ffe3bc')
   const hero = group(scene),
     model = group(scene, 0, 0, 11),
     hands = group(camera);
   scene.add(camera);
+  const pavers=new T.BoxGeometry();
   for(const a of islands.slice(1)){
     const trail=group(paths);
     const path=housePath(a.i);
     moonTrail(trail,path,a.color,a.i===5);
-    bake(trail);
+    trail.traverse(m=>{if(m instanceof T.Mesh&&m.geometry===round)m.geometry=pavers})
+    batch(trail);
   }
   const hub=group(paths,houses[0].x,0,houses[0].z);
   cyl(hub,'#bc7952',0,.038,0,6.42,.09);
@@ -567,6 +579,7 @@ export function world(
   });
   let lastRoute=-1,waypoint:Point|undefined;
   function floorAt(x:number,z:number,area:number){
+    if(area===8)return Math.abs(x)<1.86&&z>1?duskFloor(z):0;
     if(area===7)return emberHeight(x,z);
     if(area===9)return .23*(1-T.MathUtils.smoothstep(Math.hypot(x,z),14.97,15.62));
     return area===5?cloudFloor(x,z):area===6?ranchFloor(x,z):elevation(x,z,area)
@@ -675,11 +688,11 @@ export function world(
   let scale=1, elapsed=0, frames=0, fastWindows=0;
   function resolution(){
     const quality=get().settings.quality;
-    const cap=Math.sqrt((quality?2304000:1105920)/(innerWidth*innerHeight));
+    const cap=Math.sqrt((quality?1728000:921600)/(innerWidth*innerHeight));
     return Math.min(devicePixelRatio,quality?1.5:.85,cap)*scale;
   }
   function adapt(dt:number){
-    if(document.hidden||dt>.25){elapsed=frames=fastWindows=0;return}
+    if(document.hidden||dt>1){elapsed=frames=fastWindows=0;return}
     elapsed+=dt;
     frames++;
     if(elapsed<1.5)return;
@@ -687,7 +700,7 @@ export function world(
     elapsed=frames=0;
     fastWindows=fps>56?fastWindows+1:0;
     // Recover slowly so a marginal GPU does not resize every few seconds.
-    const next=fps<43?Math.max(.65,scale-.175):fastWindows>=4?Math.min(1,scale+.175):scale;
+    const next=fps<47?Math.max(.6,scale-.2):fastWindows>=8?Math.min(1,scale+.1):scale;
     if(next===scale)return;
     fastWindows=0;
     scale=next;
@@ -695,8 +708,9 @@ export function world(
   }
   function resize() {
     pools.forEach((pool,i)=>pool.configure(i+1,zone===i+1&&get().settings.quality));
-    renderer.setPixelRatio(resolution());
-    renderer.setSize(innerWidth, innerHeight, false);
+    const ratio=resolution();
+    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+    if(canvas.width!==Math.floor(innerWidth*ratio)||canvas.height!==Math.floor(innerHeight*ratio))renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -831,7 +845,7 @@ export function world(
       m = mode(),
       t = s.settings.motion ? clock.elapsedTime : 0,
       a = s.yaw;
-    if(m==='memory'&&overlay){keys.clear();overlay(renderer,dt);requestAnimationFrame(frame);return}
+    if((m==='memory'||m==='dusk')&&overlay){keys.clear();overlay(renderer,dt);requestAnimationFrame(frame);return}
     adapt(delta);
     breeze.value=t;
     flutter(t,(zone===1||zone===3)&&m==='play');
@@ -884,7 +898,7 @@ export function world(
       const neighbors=s.inBarn?[]:guides.map(g=>g.actor);
       const p = [...props,...neighbors]
              .filter(p=>(!s.span||p.kind==='crew')&&(!s.library||Math.abs(s.storyY-(p.y??0))<1))
-            .filter((p) => distance(s, p) < (p.kind==='crew'&&(p.id===5||p.id===6)?2.78:p.kind==='ranchDoor'?2.31:p.kind==='cards'?1.86:s.inBarn?3.13:zone===7&&p.kind==='machine'?5.31:s.library&&p.kind==='machine'?4.8:p.kind === 'machine' || p.kind === 'gate'||p.kind==='tideGate'||p.kind==='flowerGate'||p.kind==='bookGate' ? 3.4 : p.kind==='door'?2.9:2.25))
+            .filter((p) => distance(s, p) < (p.kind==='dragon'?3.1:p.kind==='crew'&&(p.id===5||p.id===6)?2.78:p.kind==='ranchDoor'?2.31:p.kind==='cards'?1.86:s.inBarn?3.13:zone===7&&p.kind==='machine'?5.31:s.library&&p.kind==='machine'?4.8:p.kind === 'machine' || p.kind === 'gate'||p.kind==='tideGate'||p.kind==='flowerGate'||p.kind==='bookGate' ? 3.4 : p.kind==='door'?2.9:2.25))
             .sort((u,v)=>distance(s,u)-distance(s,v))[0];
       const id = p ? p.kind + p.id : '';
       if (previous !== id) {
@@ -900,6 +914,7 @@ export function world(
     const y=s.span?deckY(s):s.library?s.storyY:s.inBarn?0:floorAt(s.x,s.z,zone);
     hero.position.set(s.x,y+Math.abs(bob)*.119,s.z);
     hero.visible = false;
+    travelCleo(s,dt);
     animateCloud(t);
     const preview=model.visible;
     model.position.set(0,elevation(0,11,zone),11);
@@ -957,14 +972,16 @@ export function world(
     if(!peak)peakView=0;
     const vista=panorama||m==='title'||m==='confirm'||m==='sky';
     animateMesa(s,t,vista||preview);
-    const daylight=zone===6&&!vista;
+    const daylight=zone===6&&!vista&&!s.span;
     sky.material.uniforms.daylight.value=daylight;
-    const twilight=zone===7&&!vista;
-    sky.material.uniforms.twilight.value=twilight;
+    const viewerPos=localToMoon(zone,s)
+    const warmth=vista||zone!==7&&s.span!==7?0:1-T.MathUtils.smoothstep(distance(viewerPos,centers[7]),26,54)
+    const twilight=warmth>0;
+    sky.material.uniforms.twilight.value=warmth;
     stars.visible=!daylight&&!twilight;
     const flowCamera=ember.update(s,t,dt,twilight,m==='flow'?flow?.(dt):undefined);
 
-    sun.color.set(twilight?'#ffba85':daylight?'#ffe1b3':'#ffe3bc');
+    sun.color.copy(neutralSun).lerp(summit,warmth);if(daylight)sun.color.set('#ffe1b3');
     if(zone===7)sun.intensity=twilight?2.45:2.32;
     if(zone===6)sun.intensity=s.inBarn?1.12:2.44;
     if(peak){
@@ -980,9 +997,9 @@ export function world(
       for(const v of [eye,focus]){v.applyAxisAngle(new T.Vector3(0,1,0),-a.yaw);v.z+=a.d;v.y-=a.h}
     }
     const viewDistance=eye.distanceTo(focus);
-    (scene.fog as T.Fog).color.set(twilight?'#9c3641':'#796baa');
-    (scene.fog as T.Fog).near=vista?viewDistance+190:twilight?40:88;
-    (scene.fog as T.Fog).far=vista?viewDistance+410:twilight?106:380;
+    (scene.fog as T.Fog).color.copy(moonMist).lerp(lavaMist,warmth);
+    (scene.fog as T.Fog).near=vista?viewDistance+190:88-48*warmth;
+    (scene.fog as T.Fog).far=vista?viewDistance+410:340-234*warmth;
     if(peak){
       (scene.fog as T.Fog).near=67;(scene.fog as T.Fog).far=129
     }
@@ -1019,20 +1036,32 @@ export function world(
     camera.updateMatrixWorld();
     ember.clouds(twilight,camera);
     const viewer=localToMoon(zone,camera.position);
-    const nearby=(i:number)=>!overview&&(zone===i||distance(viewer,centers[i])<65);
-    detail.forEach((set,i)=>set(nearby(i)));
-    if(crossings.visible)bridgeDetail.forEach((set,i)=>set(!overview&&(s.span===i+1||zone===i+1)));
+    horizon.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    shorelines.forEach((root,i)=>{
+      const d=ranges[i]=distance(viewer,centers[i])
+      const a=islands[i]
+      const c=localFromMoon(zone,centers[i])
+      bounds.center.set(c.x,a.h-islands[zone].h,c.z)
+      bounds.radius=a.radius+15
+      root.visible=vista||peak||i===zone||horizon.intersectsSphere(bounds)
+    })
+    const nearby=(i:number)=>!overview&&ranges[i]<67;
+
+    if(crossings.visible)bridgeDetail.forEach((set,i)=>set(!overview&&(s.span===i+1||zone===i+1||distance(viewer,bridgeEnds[i])<14)));
     terrains.forEach(({door,landcover,far,cull,base,rotor},i)=>{
-      const near=nearby(i);
+      const near=!overview;
+      // The actual houses stay in view. Only omit fine ground cover in the distance.
+      const close=nearby(i)
+      for(const child of landcover.children)
+        child.visible=close||/House|Orchard|Horizon|Fir|Tree|Post/.test(child.name);
       door.visible=landcover.visible=base.visible=rotor.visible=near;
       far.visible=!near;
-      if(near)cull(camera,renderer.shadowMap.needsUpdate);
+      if(near&&shorelines[i].visible)cull(camera,renderer.shadowMap.needsUpdate);
       const pool=pools[i-1];
       if(pool)pool.reflection.visible=pool.falls.visible=near;
     });
-    const sea=pools[zone-1]??pools[1];
-    bounce.intensity=(s.inBarn&&!vista?1.31:s.library?1.36:1.74)-illuminate(zone,s.settings.quality,sea.uniforms.quality);
-    if(twilight)bounce.intensity+=.48;
+    detail.forEach((set,i)=>set(nearby(i)));
+    bounce.intensity=(s.inBarn&&!vista?1.31:s.library?1.36:1.74)+warmth*.48;
     renderer.render(scene, flowCamera??camera);
 
     if(import.meta.env.DEV && location.search==='?survey'){

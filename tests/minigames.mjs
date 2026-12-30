@@ -55,3 +55,12 @@ assert.ok(resumed.metCody&&ready(resumed));
 assert.deepEqual(resumed.packets,seq(packets.length));
 assert.deepEqual(resumed.memory,oldGame.memory);
 console.log('Ranch quest visibility, partial save and previous Memory round migration passed');
+
+for(const location of [{library:true},{water:true},{meadow:true},{outer:8},{outer:7}]){
+ const legacy={...oldGame,outer:0,...location,settings:{quality:false}}
+ const loaded=restore(JSON.stringify(legacy))
+ assert.equal(loaded.settings.sensitivity,fresh().settings.sensitivity)
+ assert.equal(loaded.settings.quality,false)
+ assert.ok(loaded.metCody&&ready(loaded))
+ assert.deepEqual(loaded.memory,legacy.memory)
+}

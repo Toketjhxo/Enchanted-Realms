@@ -5,7 +5,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export function waters(){
   const falls=cascade();
-  const reflection=new Reflector(new T.PlaneGeometry(138,138,140,140),{
+  const surface=new T.PlaneGeometry(67,67,72,72)
+  const reflection=new Reflector(surface,{
     textureWidth:512,textureHeight:288,multisample:0,clipBias:.001,
     shader:{
       uniforms:{localPlane:{value:new T.Vector4()},time:{value:0},stepAt:{value:new T.Vector3(0,0,-10)},color:{value:null},
@@ -61,8 +62,13 @@ export function waters(){
   const mat=reflection.material as T.ShaderMaterial;
   reflection.rotation.x=-Math.PI*.5;
   const reflect=reflection.onBeforeRender;
+  let reflected=-Infinity;
   reflection.onBeforeRender=function(...args){
-    if(mat.uniforms.quality.value)reflect.apply(this,args);
+    // Reuse the matching projection and texture between reflection passes.
+    const now=performance.now()
+    if(mat.uniforms.quality.value&&now-reflected>=32){
+      reflected=now;reflect.apply(this,args)
+    }
   };
   return {reflection,falls,uniforms:mat.uniforms,configure(zone:number,quality:boolean){
     const lagoon=zone===2;
@@ -79,7 +85,7 @@ export function waters(){
     mat.uniforms.quality.value=quality;
     // The small ponds don't need a full-world mirror. Use the sky tint on low quality.
     if(!lagoon){
-      reflection.scale.set(.155,.281,1);
+      reflection.scale.set(.155*138/67,.281*138/67,1);
       reflection.position.x=zone===1?-19:19;
       reflection.position.z=-19;
     }else{

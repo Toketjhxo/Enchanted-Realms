@@ -216,6 +216,7 @@ function caveDragon(land:Node){
  dragon.scale.setScalar(.47)
  dragon.rotation.y=.48
  contact(land,x,0,z,.97)
+ for(const side of [-1,1])contact(dragon,side*.85,-.06,.32,.61)
  // Meshes share the Blender rest pose. Offset each joint around its own pivot.
  function joint(name:string,x=0,y=0,z=0){
    const pivot=node(dragon,x,y,z)
@@ -235,12 +236,15 @@ function caveDragon(land:Node){
    update(player:Save,t:number,dt:number,active:boolean){
      greeting=Math.max(0,greeting-dt)
      const motion=player.settings.motion
-     const near=active&&hypot(player.x-x,player.z-z)<6
-     const look=near?T.MathUtils.clamp(Math.atan2(player.x-x,player.z-z)-dragon.rotation.y,-.75,.75):0
+     const distance=hypot(player.x-x,player.z-z)
+     const angle=Math.atan2(player.x-x,player.z-z)-dragon.rotation.y
+     // Ease back to the resting pose when the player passes behind him.
+     const attention=motion&&active?(1-T.MathUtils.smoothstep(distance,4,6))*T.MathUtils.smoothstep(cos(angle),-.6,0):0
+     const look=attention*T.MathUtils.clamp(angle,-.75,.75)
      const wave=motion?sin(PI*greeting/1.36)**2:0
      const breath=motion?sin(t*2.15):0
      head.rotation.y=T.MathUtils.damp(head.rotation.y,look,6,dt)
-     head.rotation.x=T.MathUtils.damp(head.rotation.x,(near?.126:0)+breath*.033+wave*.21,8,dt)
+     head.rotation.x=T.MathUtils.damp(head.rotation.x,attention*.126+breath*.033+wave*.21,8,dt)
      tail.rotation.y=motion?.134*sin(t*1.41):0
      for(const {s,wing,arm} of sides){
        wing.rotation.y=s*(breath*.067-wave*.24)

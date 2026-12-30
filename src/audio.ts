@@ -5,6 +5,28 @@ export class ValleyAudio {
   buses: GainNode[] = [];
   beat = 0;
   area = 0;
+  mazeLevel=0;
+  mazeEffect(kind:'walk'|'run'|'sneak'|'bump'|'pass',length=1,width=1,pan=0){
+    if(kind==='pass'){
+      for(const [i,n] of [392,587,740,880].entries())this.tone(n,.8,.065,'sine',i*.123)
+      return
+    }
+    const c=this.ctx
+    if(!c||c.state!=='running')return
+    const bump=kind==='bump',gain=bump?.13:kind==='sneak'?.018:kind==='run'?.087:.047
+    const frequency=(bump?134:kind==='run'?99:kind==='sneak'?184:142)*(1+.045*Math.random())
+    // Early reflections depend on visible corridor geometry, never the goal.
+    for(let i=0;i<3;i++){
+      const osc=c.createOscillator(),amp=c.createGain(),stereo=c.createStereoPanner()
+      const start=c.currentTime+i*(.039+.014*length+.009*width)
+      osc.type=bump?'triangle':'sine'
+      osc.frequency.setValueAtTime(frequency,start);osc.frequency.exponentialRampToValueAtTime(54,start+.09)
+      stereo.pan.value=i?(i===1?pan:-pan):0
+      amp.gain.setValueAtTime(.0001,start);amp.gain.linearRampToValueAtTime(gain*(i?(.156+.023*length)/i:1),start+.008)
+      amp.gain.exponentialRampToValueAtTime(.0001,start+.125)
+      osc.connect(amp).connect(stereo).connect(this.buses[3]);osc.start(start);osc.stop(start+.13)
+    }
+  }
   pan?: StereoPannerNode;
   stream?: GainNode;
   filter?: BiquadFilterNode;
@@ -70,6 +92,16 @@ export class ValleyAudio {
   }
   step() {
     if (this.ctx?.state !== 'running') return;
+    if(this.mazeLevel){
+      const k=this.beat++,depth=1-Math.exp(-this.mazeLevel/36)
+      const notes=[[146.83,220,329.63,440],[130.81,196,293.66,493.88],[110,164.81,246.94,392],[98,196,293.66,369.99]][Math.floor(k/2)%4]
+      this.tone(notes[0],3.1,.049,'sine',0,1)
+      this.tone(notes[2+k%2],2.45,.036,'sine',.22,1)
+      this.tone(notes[1]*2,1.56,.022,'triangle',1.21,1)
+      this.tone(notes[0]/2,2,.048*depth,'triangle',.1,1)
+      for(let j=0;j<4;j++)this.tone(notes[(k+j)%4],.36,.033*depth**2,'sine',j*.55,1)
+      return
+    }
     if(this.area===7){
       const chimes=[[146.83,220,329.63,369.99],[98,196,293.66,493.88],[123.47,185,277.18,369.99],[110,164.81,329.63,440]]
       const n=this.beat++,ch=chimes[Math.floor(n/2)%4]

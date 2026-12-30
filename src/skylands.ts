@@ -80,7 +80,7 @@ export function roots(parent:Node,i:number){
      if(j%2)art(g,'FirSnow',sin(a)*30,.22,cos(a)*30,1.3);
    }
  }
- if(i>6)future(g,i);
+ if(i>8)future(g,i);
  batch(g);
 }
 // Keep prop collisions and their visible models at exactly the same coordinates.
@@ -90,18 +90,18 @@ export function outerProps(i:number){
    const a=j*1.13+.92;
    result.push({x:sin(a)*12,z:cos(a)*12,r:.61});
  }
- if(i===8||i===10)for(let j=0;j<22;j++){
+ if(i===10)for(let j=0;j<22;j++){
    // Leave the entire collision circle inside the walking boundary.
-   const a=j*tau/22,d=islands[i].radius-(i===10?2.7:2.1),x=sin(a)*d,z=cos(a)*d;
-   if(z>0&&Math.abs(x)<6||i===8&&z>=6)continue;
-   result.push({x,z,r:i===8?.77:1.31});
+   const a=j*tau/22,d=islands[i].radius-2.7,x=sin(a)*d,z=cos(a)*d;
+   if(z>0&&Math.abs(x)<6)continue;
+   result.push({x,z,r:1.31});
  }
  return result;
 }
 function future(g:Node,i:number){
  const group=node(g),r=islands[i].radius;
  outerProps(i).forEach(({x,z,r},j)=>{
-   if(i===8)art(group,'Fir',x,0,z,1.12+rand(j),'#ad78d4');
+
    if(i===10)geode(group,j%3?'#ac8ff0':'#70d4ec',x,z,r,1.22+2.18*rand(j));
    if(i===9){
      const p=node(group,x,0,z);
@@ -112,10 +112,7 @@ function future(g:Node,i:number){
      }
    }
  });
- if(i===8){
-   for(const x of [-7,0,7])art(group,'Finial',x,0,-4,x?1.95:2.86,'#ab83dd');
-   art(group,'House0',0,0,3,1.27,'#b389ec');
- }else if(i===9){
+ if(i===9){
    place(group,new T.CylinderGeometry(r*.89,r*.92,.42,96),'#ffe699',0,.02,0,1,1,1);
    art(group,'House1',0,.22,-3,1.93);
  }else if(i===10){

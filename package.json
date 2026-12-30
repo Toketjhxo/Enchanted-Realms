@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
+    "test:dusk": "node tests/labyrinth.mjs && node tests/dusk.mjs",
     "test:ember": "node tests/lava.mjs && node tests/ember.mjs",
     "test:ranch": "node tests/ranch.mjs",
     "test:minigames": "node tests/minigames.mjs && node tests/mesa.mjs && node tests/cloud.mjs",

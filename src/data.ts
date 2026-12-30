@@ -53,6 +53,7 @@ export const settings = {
   quality: true,
   slow: false,
 };
+import {freshDusk,readDusk} from './labyrinth.ts'
 import {emptyFlow,readFlow} from './lava.ts'
 export function fresh() {
   return {
@@ -78,7 +79,7 @@ export function fresh() {
     arch:[] as number[],
     benchBag:[] as number[],
     bench:[] as number[],
-    flow:emptyFlow(),
+    flow:emptyFlow(),dusk:freshDusk(),
     memory:null as import("./memory").Round|null,
     petals:null as GardenGame|null,
     water: false,
@@ -144,7 +145,7 @@ export function explorerColors(gender:number) {
 }
 
 export type Point = { x: number; z: number };
-export type Spot = Point & { y?:number; kind: 'dragon' | 'ranchDoor' | 'cards' | 'letter' | 'part' | 'block' | 'machine' | 'gate' | 'crew' | 'door' | 'bookGate' | 'flowerGate' | 'archItem' | 'benchItem' | 'tile' | 'bridgePart' | 'drop' | 'tideGate'; id: number; name: string };
+export type Spot = Point & { y?:number; kind: 'castle' | 'dragon' | 'ranchDoor' | 'cards' | 'letter' | 'part' | 'block' | 'machine' | 'gate' | 'crew' | 'door' | 'bookGate' | 'flowerGate' | 'archItem' | 'benchItem' | 'tile' | 'bridgePart' | 'drop' | 'tideGate'; id: number; name: string };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export const origin = { x: 0, z: 0 };
 export const rim=31.85;
@@ -290,6 +291,7 @@ export function spots(s: Save): Spot[] {
     {...machine,id:3,name:'Music box',x:9,z:7}
   ];
   if(area===6)return ranchSpots(s);
+  if(area===8)return [{kind:'castle',id:0,x:0,z:2.08,name:'Duskspire Castle'}];
   if(area===7)return [peakDragon,{...machine,z:-8,name:'Lava Flow'}];
   if(area>4)return [];
   return missionSpots(s).filter(p=>p.kind==='machine'||isPickup(p)&&(area===4||s.met[area]));
@@ -391,6 +393,7 @@ export function stepAcross(s:Save){
     s.span=0;return false;
   }
   s.span=i;
+  if(!area&&i===8&&s.dusk.journey>0)s.dusk.returning=true;
   if(area)s.x=side;
   else Object.assign(s,localToMoon(i,{x:side,z:a.d-along}));
   if(along<a.d-edge(area?0:i)+.08)return false;
@@ -448,7 +451,7 @@ export function restore(raw: string): Save {
   if(!('bridgeParts' in data)&&Array.isArray(data.portalParts))data.bridgeParts=data.portalParts;
   delete data.portalParts;
   const s:Save={...fresh(),...data};
-  s.flow=readFlow(s.flow);
+  s.flow=readFlow(s.flow);s.dusk=readDusk(s.dusk);
   if(s.memory&&!validMemory(s.memory))s.memory=null;
   if((data.worldVersion??1)<3&&!woven(s)&&(s.span||region(s))){
     Object.assign(s,start(false),{outer:0,span:0,storyY:0,side:false,water:false,library:false,meadow:false});
@@ -507,10 +510,16 @@ export function restore(raw: string): Save {
     if(Math.abs(p.x)>1.9||p.z<edge(i)-.3||p.z>islands[i].d-31.55)throw Error('Off deck');
   }
   if(s.search&&(s.alphabet.length!==26||!validSearch(s.search)))throw Error('Word search');
+  // Apply shared migrations before any island-specific return.
+  s.settings={...settings,...s.settings};
+  if(!Array.isArray(s.packets))s.packets=[];
+  s.packets=[...new Set(s.packets.filter(i=>Number.isInteger(i)&&i>=0&&i<packets.length))];
+  if(s.memory&&!('packets' in data)){s.metCody=true;s.packets=seq(packets.length)}
+  if(s.outer!==6||s.span)s.inBarn=false;
   if(s.library){
     if(!s.span&&(!('storyY' in data)||storyFloor(s.x,s.z,s.storyY)===null))Object.assign(s,libraryStart,{storyY:0});
     if(s.meadow||s.water||s.side)throw Error('Storybook');
-    return {...s,settings:{...settings,...s.settings}};
+    return s;
   }
   s.met[3]??=false;s.met[4]??=false;
   if(s.petals){
@@ -523,20 +532,16 @@ export function restore(raw: string): Save {
   }
   if(s.meadow){
     if(s.water)throw Error('Daisyvale');
-    return {...s,settings:{...settings,...s.settings}};
+    return s;
   }
   if(s.water){
     if(distance(s,houses[2])<3.55)Object.assign(s,waterStart);
-    return {...s,settings:{...settings,...s.settings}};
+    return s;
   }
-  if(!Array.isArray(s.packets))s.packets=[];
-  s.packets=[...new Set(s.packets.filter(i=>Number.isInteger(i)&&i>=0&&i<packets.length))];
-  if(s.memory&&!('packets' in data)){s.metCody=true;s.packets=seq(packets.length)}
-  if(s.outer!==6||s.span)s.inBarn=false;
   if(s.outer===6&&!s.span&&!canStand(s.x,s.z,s.inBarn))Object.assign(s,s.inBarn?{x:0,z:0}:{x:0,z:13});
   if(s.outer)return s;
   if(distance(s,houses[+s.side])<houses[+s.side].r+.25 || (s.side && trees.some(t=>distance(s,t)<t.r+.25))) Object.assign(s,start(s.side));
-  return { ...fresh(), ...s, settings: { ...settings, ...s.settings } };
+  return s;
 }
 export function read() {
   try {

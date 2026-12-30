@@ -1,4 +1,5 @@
 import {ready as deckReady,ranchGoal,ranchHint,useDoor} from './ranch';
+import {Duskspire} from './Duskspire'
 import {LavaFlow} from './LavaFlow'
 import {Memory} from './Mesa';
 import {Symphony,Practice} from './Symphony';
@@ -89,7 +90,7 @@ function change(page = 'play') {
 
   m = page;
   message = '';
-  if (m === 'play') capture();
+  if (m === 'play'||m==='dusk') capture();
   else {
     captured = false;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -128,10 +129,16 @@ function play() {
 function interact() {
   if (!near || m !== 'play') return;
   const p = near;
+  if(p.kind==='castle'){
+    if(s.dusk.journey>0){
+      s.dusk.returning=true;toast('Cleo is walking back to the castle.');return
+    }
+    change('dusk');return
+  }
   if(p.kind==='dragon'){
     view.greetDragon()
     fx('align')
-    toast(s.flow.restored===1?'The dragon gives you a little bow. The whole mountain glows!':'The dragon chirps and points his snout toward the cave.')
+    toast(s.flow.restored===1?'The dragon gives you a little bow. The whole mountain glows!':'The dragon chirps a warm hello.')
     return
   }
   if(p.kind==='ranchDoor'){useDoor(s);view.reset();view.rebuild();refresh();fx('lock');return}
@@ -547,6 +554,7 @@ function App() {
     };
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement) {
+        if(m==='dusk')return;
         if (m === 'play') captured = true;
         else document.exitPointerLock();
       } else {
@@ -556,7 +564,7 @@ function App() {
       }
     });
     window.addEventListener('keydown', (e) => {
-      if (e.repeat || ['flow','memory','symphony','practice','petals','puzzle', 'victory', 'custom'].includes(m)) return;
+      if (e.repeat || ['dusk','flow','memory','symphony','practice','petals','puzzle', 'victory', 'custom'].includes(m)) return;
       if (e.code === 'Escape' && m !== 'title') {
         change(m === 'play' ? 'pause' : m === 'settings' ? returnTo : m === 'confirm' ? 'title' : 'play');
         return;
@@ -603,7 +611,11 @@ function App() {
   return (
     <>
       <canvas />
-      {m==='flow'?<LavaFlow save={s.flow} store={store} exit={()=>{view.outfit();change()}} connect={view.flow} sfx={fx}/>:m==='memory'?<Memory save={s} store={store} exit={()=>change()} overlay={view.overlay}/>:m==='practice'&&near?<Practice instrument={near} exit={()=>change()} tone={f=>audio.tone(f,near?.id===1?.92:.56,.14,near?.id===2?'triangle':'sine')}/>:m==='symphony'?<Symphony exit={()=>change()} tone={f=>audio.tone(f,.5,.13)}/>:m === 'title' ? (
+      {m==='dusk'?<Duskspire save={s} audio={audio} overlay={view.overlay} store={store} exit={done=>{
+        if(done){s.dusk.journey=.0001;s.dusk.returning=false}
+        Object.assign(s,{x:done?1.18:0,z:done?2.75:4.71,yaw:Math.PI})
+        view.reset();view.rebuild();change()
+      }}/>:m==='flow'?<LavaFlow save={s.flow} store={store} exit={()=>{view.outfit();change()}} connect={view.flow} sfx={fx}/>:m==='memory'?<Memory save={s} store={store} exit={()=>change()} overlay={view.overlay}/>:m==='practice'&&near?<Practice instrument={near} exit={()=>change()} tone={f=>audio.tone(f,near?.id===1?.92:.56,.14,near?.id===2?'triangle':'sine')}/>:m==='symphony'?<Symphony exit={()=>change()} tone={f=>audio.tone(f,.5,.13)}/>:m === 'title' ? (
         <div className="title">
           <div className="brand">
             <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -635,7 +647,7 @@ function App() {
         <button className="primary" onClick={()=>change()}>L　Back to Ember Peak</button>
       </div>:m==='panorama'?<div className="skyview"><button onClick={()=>change()}>L　Back to Storybook</button></div>:m==='sky'?<div className="skyview"><button onClick={()=>change()}>O　Back to {islands[region(s)].name}</button></div>:m === 'play' ? (
         <>
-          {s.span?<aside><div className="cap">Moon crossing</div><strong>{islands[s.span].name} bridge</strong><small>Walk straight ahead or turn back.</small></aside>:s.outer?<aside><strong>{islands[s.outer].name}</strong><small>{s.outer===5?(s.metMelodine?'Play at the piano':'M · Track Melodine'):s.outer===6?ranchGoal(s):s.outer===7?(s.flow.restored===1?'Full Eruption':('Lava Flow · '+Object.keys(s.flow.scores).length+'/16 · '+(s.z<4?'Restore the channels':'Enter the cave'))):'Explore freely / M for map'}</small></aside>:s.library?<aside>
+          {s.span?<aside><div className="cap">Moon crossing</div><strong>{islands[s.span].name} bridge</strong><small>Walk straight ahead or turn back.</small></aside>:s.outer?<aside><strong>{islands[s.outer].name}</strong><small>{s.outer===5?(s.metMelodine?'Play at the piano':'M · Track Melodine'):s.outer===6?ranchGoal(s):s.outer===8?'The Shifting Labyrinth · Level '+(s.dusk.times.length+1):s.outer===7?(s.flow.restored===1?'Full Eruption':('Lava Flow · '+Object.keys(s.flow.scores).length+'/16 · '+(s.z<4?'Restore the channels':'Enter the cave'))):'Explore freely / M for map'}</small></aside>:s.library?<aside>
             <div className="cap">STORYBOOK · Chapter {storyLevel(s)}</div>
             <strong>{goal(s)}</strong>
             <progress value={s.alphabet.length} max={26}/>
@@ -689,7 +701,7 @@ function App() {
               <kbd>E</kbd>{' '}
               {isPickup(near)
                 ? 'Pick up'
-                : near.kind==='dragon'?'Greet':near.kind==='ranchDoor'?'':near.kind==='cards'?'Pick up':near.name.endsWith('bridge')?'Inspect':near.kind === 'crew'
+                : near.kind==='castle'?'Enter':near.kind==='dragon'?'Greet':near.kind==='ranchDoor'?'':near.kind==='cards'?'Pick up':near.name.endsWith('bridge')?'Inspect':near.kind === 'crew'
                   ? 'Talk to'
                   : near.kind === 'door' ? 'Knock on' : 'Use'}{' '}
               {near.name}
